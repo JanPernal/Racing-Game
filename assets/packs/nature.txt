@@ -1,0 +1,103 @@
+model ntcoconut0 plant 5.92 4.31 13.92 34 135 2000 1 1 1 1.00 0.0 tropical,tree,palm
+box 0.00 0.00 0.19 0.19 -1.00 3.00
+model ntcamphor0 plant 11.06 10.78 16.98 36 130 2500 1 1 1 1.00 0.0 forest,natural,tree,canopy,wide
+box 0.00 0.00 0.75 0.75 -1.00 4.00
+model ntbeech0 plant 8.79 7.28 21.10 34 125 2500 1 1 1 1.00 0.0 forest,hills,natural,tree,tall
+box 0.00 0.00 0.46 0.46 -1.00 4.00
+model ntcherry0 plant 6.02 5.83 7.55 32 125 2000 1 1 1 1.00 0.0 trad,garden,tree,blossom
+box 0.00 0.00 0.31 0.31 -1.00 2.50
+model ntsnowfir0 plant 3.46 3.31 14.99 30 115 2300 1 1 1 1.00 0.0 snow,mountain,tree,conifer
+box 0.00 0.00 0.30 0.30 -1.00 4.00
+model ntcoconut1 plant 8.08 4.87 11.55 34 135 2000 1 1 1 1.00 0.0 tropical,tree,palm
+box 0.00 0.00 0.19 0.19 -1.00 3.00
+model ntcamphor1 plant 10.77 11.85 14.57 36 130 2500 1 1 1 1.00 0.0 forest,natural,tree,canopy,wide
+box 0.00 0.00 0.62 0.62 -1.00 4.00
+model ntbeech1 plant 7.55 8.02 17.56 34 125 2500 1 1 1 1.00 0.0 forest,hills,natural,tree,tall
+box 0.00 0.00 0.38 0.38 -1.00 4.00
+model ntcherry1 plant 4.48 4.72 8.00 32 125 2000 1 1 1 1.00 0.0 trad,garden,tree,blossom
+box 0.00 0.00 0.27 0.27 -1.00 2.50
+model ntsnowfir1 plant 2.11 2.03 7.11 30 115 1700 1 1 1 1.00 0.0 snow,mountain,tree,conifer
+box 0.00 0.00 0.15 0.15 -1.00 4.00
+model ntfanpalm0 plant 2.06 1.87 8.39 30 125 1700 1 1 1 1.00 0.0 tropical,suburb,tree,palm
+box 0.00 0.00 0.19 0.19 -1.00 4.00
+model ntbanana0 plant 2.22 2.14 5.19 26 110 900 1 1 1 1.00 0.0 tropical,garden,tree
+box 0.00 0.00 0.17 0.17 -1.00 2.50
+model nttreefern0 plant 2.63 2.60 5.00 26 110 1500 1 1 1 1.00 0.0 tropical,natural,tree,understorey
+box 0.00 0.00 0.17 0.17 -1.00 3.50
+model ntgarden0 plant 2.30 2.29 4.92 26 110 1500 1 1 1 1.00 0.0 garden,suburb,trad,tree,small
+box 0.00 0.00 0.12 0.12 -1.00 2.00
+model nttopiary0 plant 2.38 1.97 4.01 24 100 1500 1 1 1 1.00 0.0 garden,trad,tree,small,pine
+box 0.00 0.00 0.18 0.18 -1.00 2.00
+model ntwindpine0 plant 6.66 2.60 7.60 30 120 2000 1 1 1 1.00 0.0 coast,tree,pine
+box -0.80 0.00 0.30 0.30 -1.00 1.60
+box 0.30 0.20 0.80 0.30 1.60 3.40
+model ntdeadtree0 plant 3.05 3.89 9.40 32 140 1500 1 1 1 1.00 0.0 mountain,natural,tree,dead
+box 0.00 0.00 0.31 0.31 -1.00 4.00
+model ntdwarfpine0 plant 2.42 2.25 1.15 22 90 700 1 1 1 1.00 0.0 mountain,shrub,pine
+model ntbigleaf0 plant 1.25 1.19 1.89 20 95 0 1 1 1 1.00 0.0 tropical,natural,understorey,shrub
+model ntbigleaf1 plant 1.46 1.40 0.94 18 90 0 1 1 1 1.00 0.0 tropical,natural,understorey,shrub
+model nthydrangea0 plant 1.09 1.20 1.29 20 100 0 1 1 1 1.00 0.0 garden,trad,suburb,shrub,flower
+model nthedge0 plant 1.14 0.54 1.46 18 160 0 1 1 1 1.00 0.0 garden,suburb,trad,hedge
+box 0.00 0.00 1.00 0.38 -0.50 1.32
+model ntpampas0 plant 1.90 1.71 2.37 24 110 0 1 1 1 1.00 0.0 hills,river,field,grass
+model ntrice0 plant 2.27 2.26 0.60 24 85 900 1 1 1 1.00 0.0 field,rice
+model ntmeadow0 plant 1.09 1.25 0.62 18 75 0 1 1 1 1.00 0.0 hills,field,flower
+model ntivy0 plant 2.16 0.40 3.49 22 150 0 1 1 1 1.00 0.0 wall,overgrown,natural
+model ntlog0 plant 2.65 0.72 1.11 22 110 0 1 1 1 1.00 0.0 forest,natural,wood
+box 0.00 0.00 2.60 0.36 -0.30 0.62
+model ntstump0 plant 0.87 0.78 0.76 20 100 0 1 1 1 1.00 0.0 forest,natural,wood
+box 0.00 0.00 0.45 0.45 -0.30 0.60
+model ntlotus0 plant 1.96 1.97 0.79 20 90 0 1 1 1 1.00 0.0 pond,garden,trad,water
+model ntcliff0 rock 10.46 6.93 15.54 60 330 3000 1 0 1 1.00 0.0 cliff,bare,mountain
+box 0.00 -1.40 8.20 4.20 -3.00 11.00
+box 0.00 -1.40 9.30 3.00 -3.00 7.00
+model ntcliff1 rock 10.59 6.54 16.83 60 330 3000 1 0 1 1.00 0.0 cliff,forest,hills
+box 0.00 -1.40 8.20 4.20 -3.00 11.00
+box 0.00 -1.40 9.30 3.00 -3.00 7.00
+model ntcliffgreen1 plant 10.47 4.20 17.21 45 420 0 1 1 1 1.00 0.0 overlay,cliff,forest
+model ntcliff2 rock 10.43 6.94 14.49 60 330 3000 1 0 1 1.00 0.0 cliff,natural,forest
+box 0.00 -1.40 8.20 4.20 -3.00 11.00
+box 0.00 -1.40 9.30 3.00 -3.00 7.00
+model ntcliffgreen2 plant 10.43 4.81 15.05 45 420 0 1 1 1 1.00 0.0 overlay,cliff,forest
+model ntseastack0 landmark 7.65 6.92 21.65 70 380 4000 1 0 1 1.00 0.0 coast,sea
+box 0.00 0.00 4.40 3.90 -4.00 9.00
+box 0.00 0.00 3.00 2.80 9.00 21.00
+model ntseastackgreen0 plant 4.44 4.18 21.73 50 450 0 1 1 1 1.00 0.0 overlay,coast
+model ntboulders0 rock 3.25 2.61 2.11 32 190 1100 1 0 1 1.00 0.0 boulder,natural,mountain,coast
+box 0.00 0.00 1.60 1.30 -0.50 2.00
+box 2.30 0.90 0.90 0.80 -0.50 1.00
+box -1.90 1.20 0.75 0.90 -0.50 0.85
+model ntboulders1 rock 3.37 2.34 1.08 32 190 1100 1 0 1 1.00 0.0 boulder,natural,mountain,coast
+box -1.50 -0.40 1.10 0.90 -0.50 0.90
+box 1.20 0.50 0.95 1.00 -0.50 0.85
+model ntboulders2 rock 3.67 3.17 3.58 32 190 1100 1 0 1 1.00 0.0 boulder,natural,mountain,coast
+box 0.00 0.00 2.40 2.00 -0.50 3.70
+box 3.00 1.20 0.75 0.65 -0.50 0.75
+model ntriverstones0 rock 2.69 2.24 0.52 26 120 500 1 0 1 1.00 0.0 river,pebble,garden
+model ntsnowrock0 rock 3.07 1.99 2.46 34 210 1600 1 0 1 1.00 0.0 snow,mountain,boulder
+box 0.00 0.00 1.65 1.40 -0.50 2.20
+box 2.10 1.00 0.75 0.70 -0.50 0.90
+model ntsnowrock1 rock 3.14 2.36 5.38 34 210 1600 1 0 1 1.00 0.0 snow,mountain,boulder
+box 0.00 0.00 2.00 1.80 -0.50 4.80
+box 1.90 0.90 1.10 1.00 -0.50 2.30
+model ntarchgreen0 plant 16.31 5.26 11.59 45 420 0 1 1 1 1.00 0.0 overlay,arch,natural
+model ntarch0 landmark 16.10 5.68 12.49 70 380 3000 1 0 1 1.00 0.0 arch,road,opening11x6.5
+box -8.60 0.00 3.00 3.60 -2.00 7.00
+box 8.60 0.00 3.00 3.60 -2.00 7.00
+box 0.00 0.00 7.50 2.60 7.20 11.50
+model ntcave0 landmark 9.69 8.24 11.89 60 320 2200 1 0 1 1.00 0.0 cave,natural
+box -5.60 -2.00 2.60 4.80 -3.00 9.00
+box 5.60 -2.00 2.60 4.80 -3.00 9.00
+box 0.00 -5.40 3.00 2.00 -3.00 9.00
+box 0.00 -2.00 3.00 4.50 4.80 9.00
+model ntfall1 landmark 9.59 9.86 14.47 70 380 3500 1 0 1 1.00 0.0 waterfall,natural,w6h12
+box 0.00 -2.40 7.40 3.20 -3.00 12.00
+model ntfall2 landmark 14.04 15.05 31.28 90 500 5000 1 0 1 1.00 0.0 waterfall,natural,w9h28
+box 0.00 -3.60 12.04 4.80 -3.00 28.00
+model ntfall3 landmark 18.18 17.86 67.14 130 800 8000 1 0 1 1.00 0.0 waterfall,natural,w12h60
+box 0.00 -4.80 15.91 6.20 -3.00 60.00
+model ntcascade0 rock 2.70 4.30 4.51 34 210 1400 1 0 1 1.00 0.0 waterfall,stream
+box 0.00 -2.80 2.20 1.40 -1.00 3.00
+box 0.00 0.00 2.20 1.40 -1.00 1.80
+box 0.00 2.80 2.20 1.40 -1.00 0.50
+model nticicles0 plant 1.50 0.12 0.05 20 80 0 1 1 1 1.00 0.0 snow,eaves,hang

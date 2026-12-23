@@ -1,0 +1,30 @@
+#include "nav.h"
+#include <algorithm>
+#include <queue>
+#include <unordered_map>
+void Nav::build(const Net& N) {
+  net = &N; n.clear(); static constexpr float STEP = 9, SPEED[8] = {2.1f, 1.8f, 1.15f, .8f, 1.1f, .8f, 1, 1}, WRONG = 40; const int R = int(N.r.size()); std::vector<std::pair<int, int>> span; // WRONG: how much worse it is to drive against a one-way road
+  for (int r = 0; r < R; r++) { const Track& t = N.r[size_t(r)]; int first = int(n.size()); if (!t.drivable()) { span.push_back({first, 0}); continue; } int k = std::max(2, int(t.length / STEP)); for (int i = 0; i < k + (t.closed ? 0 : 1); i++) n.push_back({t.sample(std::min(t.length * i / k, t.length - (t.closed ? 0 : .01f))).p, r, {}}); int c = int(n.size()) - first; span.push_back({first, c});
+    for (int i = 0; i < c; i++) { int j = i + 1; if (j == c) { if (!t.closed) break; j = 0; } float d = simd_distance(n[size_t(first + i)].p, n[size_t(first + j)].p) / SPEED[t.kind]; n[size_t(first + i)].to.push_back({first + j, d}); n[size_t(first + j)].to.push_back({first + i, t.oneway ? d * WRONG : d}); } }
+  // Roads join where the end of one lies on another; a slip road may only be entered at its start and left at its end.
+  for (int r = 0; r < R; r++) { const Track& t = N.r[size_t(r)]; if (t.closed || !t.drivable()) continue; for (int e = 0; e < 2; e++) { int h = t.end[e].host; if (h < 0 || !N.r[size_t(h)].drivable()) continue; const Track& H = N.r[size_t(h)]; auto [first, c] = span[size_t(r)]; int me = e ? first + c - 1 : first, o = span[size_t(h)].first, m = span[size_t(h)].second, best = o; float bd = 1e9f; for (int k = o; k < o + m; k++) if (float d = simd_distance(n[size_t(k)].p, n[size_t(me)].p); d < bd) { bd = d; best = k; } if (bd > 40) continue;
+      if (H.oneway) { int k = best - o + (e ? 1 : -1); if (H.closed || (k >= 0 && k < m)) best = o + (k + m) % m; bd = simd_distance(n[size_t(best)].p, n[size_t(me)].p); } // merge forwards
+      n[size_t(me)].to.push_back({best, (bd + 6) * (t.oneway && !e ? WRONG : 1)}); n[size_t(best)].to.push_back({me, (bd + 6) * (t.oneway && e ? WRONG : 1)}); } }
+  // Streets that cross on the level.
+  std::unordered_map<int, std::vector<int>> cell; auto key = [](int x, int z) { return x * 4096 + z; }; auto at = [](float v) { return int(floorf((v - LAND_X0) / 8)); }; for (int i = 0; i < int(n.size()); i++) if (N.r[size_t(n[size_t(i)].road)].street()) cell[key(at(n[size_t(i)].p.x), at(n[size_t(i)].p.z))].push_back(i);
+  for (auto& [k, v] : cell) for (int a : v) for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) if (auto f = cell.find(k + dx * 4096 + dz); f != cell.end()) for (int b : f->second) { if (b <= a) continue; auto &A = n[size_t(a)], &B = n[size_t(b)]; if (A.road == B.road || fabsf(A.p.x - B.p.x) > 6 || fabsf(A.p.z - B.p.z) > 6 || fabsf(A.p.y - B.p.y) > .8f) continue; float d = simd_distance(A.p, B.p) + 6; A.to.push_back({b, d}); B.to.push_back({a, d}); }
+}
+int Nav::closest(f3 p) const { float best = 1e18f; int k = -1; for (int i = 0; i < int(n.size()); i++) { f3 d = n[size_t(i)].p - p; float q = d.x * d.x + d.z * d.z + d.y * d.y * 6; if (q < best) { best = q; k = i; } } return k; }
+bool Nav::route(f3 from, f3 to, f3 heading) {
+  int a = closest(from), b = closest(to); goal = to; path.clear(); along.clear(); turns.clear(); done = 0; at = 0; lost = 0; arrived = false; active = false; if (a < 0 || b < 0) return false;
+  std::vector<float> cost(n.size(), 1e18f); std::vector<int> prev(n.size(), -1); using Q = std::pair<float, int>; std::priority_queue<Q, std::vector<Q>, std::greater<Q>> q; cost[size_t(a)] = 0; q.push({0, a});
+  while (!q.empty()) { auto [c, k] = q.top(); q.pop(); if (c > cost[size_t(k)]) continue; if (k == b) break; for (auto [m, w] : n[size_t(k)].to) { float x = c + w; if (k == a && simd_length(heading) > .5f && simd_dot(n[size_t(m)].p - n[size_t(k)].p, heading) < 0) x += 60; if (x < cost[size_t(m)]) { cost[size_t(m)] = x; prev[size_t(m)] = k; q.push({x, m}); } } } // turning round on the spot costs as much as a short detour
+  if (cost[size_t(b)] > 1e17f) return false; std::vector<int> way; for (int k = b; k >= 0; k = prev[size_t(k)]) way.push_back(k); std::reverse(way.begin(), way.end());
+  for (int k : way) { f3 p = n[size_t(k)].p; along.push_back(path.empty() ? 0 : along.back() + simd_distance(path.back(), p)); path.push_back(p); }
+  auto dirAt = [&](float s0, float s1) { auto P = [&](float s) { s = clampf(s, 0, along.back()); size_t i = size_t(std::upper_bound(along.begin(), along.end(), s) - along.begin()); if (i >= path.size()) return path.back(); float w = (s - along[i - 1]) / std::max(along[i] - along[i - 1], .01f); return path[i - 1] + (path[i] - path[i - 1]) * w; }; f3 d = P(s1) - P(s0); d.y = 0; float l = simd_length(d); return l > .01f ? d / l : V3(0, 0, 1); };
+  for (size_t i = 1; i < way.size(); i++) { if (n[size_t(way[i])].road == n[size_t(way[i - 1])].road) continue; float s = along[i]; if (s < 14 || s > along.back() - 14) continue; f3 u = dirAt(s - 34, s - 12), v = dirAt(s + 12, s + 34); float ang = atan2f(u.x * v.z - u.z * v.x, u.x * v.x + u.z * v.z); int dir = fabsf(ang) < .30f ? 0 : fabsf(ang) < 1.95f ? 1 : 2; if (ang < 0) dir = -dir; if (!turns.empty() && s - turns.back().at < 30) turns.pop_back(); turns.push_back({s, dir, net->r[size_t(n[size_t(way[i])].road)].name}); }
+  active = true; return true; }
+void Nav::follow(f3 p, f3 heading) {
+  if (!active) return; float best = 1e18f, s = done; size_t hit = at; for (size_t i = at > 3 ? at - 3 : 0; i + 1 < path.size() && i < at + 24; i++) { f3 a = path[i], e = path[i + 1] - a; e.y = 0; f3 o = p - a; o.y = 0; float t = clampf(simd_dot(o, e) / std::max(simd_dot(e, e), .01f), 0, 1), d = simd_length(o - e * t); if (d < best) { best = d; hit = i; s = along[i] + t * (along[i + 1] - along[i]); } }
+  if (simd_distance(V3(p.x, 0, p.z), V3(goal.x, 0, goal.z)) < 22 || (left() < 16 && best < 25)) { active = false; arrived = true; return; }
+  if (best < 38) { at = hit; done = s; lost = 0; } else if (++lost > 45) { std::string name = goalName; route(p, goal, heading); goalName = name; } }

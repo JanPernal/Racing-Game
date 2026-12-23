@@ -1,0 +1,45 @@
+#pragma once
+#include "physics.h"
+#include <array>
+#include <cstdio>
+#include <cstdlib>
+#include <string>
+struct Cluster { f3 lo, hi; uint32_t first, count; float maxDist; }; // up to 64 m of the world mesh; maxDist: beyond it nothing in here is worth a pixel
+// 256 m square of the world mesh. Its clusters, and so its triangles, are stored one after another: quarter by quarter (part), and inside a quarter the big triangles first.
+struct Zone { static constexpr float SIZE = 256; f3 lo, hi; int x, z; uint32_t cluster, clusters, part[5]; };
+struct Model { uint32_t first, count, firstLow, countLow, solid = 0, glass = 0; }; // cars: `solid` indices at the start are pure glass, which rays pass through; the first `glass` ones may hold glass
+// Where things are inside car shape m, in metres; s points forward.
+struct Cabin { float x, hipS, hipY, headS, headY, dashFront, dashRear, dashY, width, belt, back, wheelS, wheelY; }; const Cabin& cabin(int m); float carGlass(int m, f3 l, f3 n);  // index ranges in the shared index buffer
+struct Parked { f3 p, dir, color; bool kei; };
+// What a model pack says about one of its models (assets/packs/*.txt, written by tools/world/kit.py): footprint, solid parts and lamps, all in the model's own space.
+struct Spec { std::string kind, tags; float hx = 0, hz = 0, h = 0, weight = 1, breaks = 0; bool centre = false; struct Box { float cx, cz, hx, hz, y0, y1; }; std::vector<Box> boxes; std::vector<std::array<float, 12>> lights; };
+// An instanced model: trees, houses, furniture. far[k] is the distance at which detail level k ends.
+struct Prop { std::string name; int lods = 0; uint32_t first[3]{}, count[3]{}; float far[3]{}, radius = 1, height = 1; bool plant = false, traced = true; Model model{}; float trace = 170; Spec spec; }; // trace: how near it must be to take part in ray tracing
+struct Occluder { f2 c, ax, h; float y0, y1; }; // a building seen as one solid block, a little smaller than it is
+struct Placed { StaticInst i; uint16_t prop; bool hidden = false; uint32_t id = 0; };
+// 64 m square of placed props, sorted by prop; the groups are listed from the farthest-reaching to the shortest, their members in random order. reach: how far away the last level of detail is still drawn; least, most: scale of the members (1 unless plants).
+struct Tile { struct Group { uint16_t prop; uint32_t first, count; float reach, least, most; }; f3 lo, hi; uint32_t first, count; float reach; std::vector<Group> groups; };
+struct Block { static constexpr float SIZE = 512; f3 lo, hi; uint32_t tile, tiles; float reach; }; // 512 m square of tiles
+struct Scene {
+  Net net; World world; Mesh mesh, decals; std::vector<Light> lights; std::vector<Cluster> clusters; std::vector<Zone> zones; std::vector<Block> blocks; std::vector<Occluder> occluders; std::vector<Parked> parked;
+  std::vector<Prop> props; std::vector<Placed> placed; std::vector<Tile> tiles; std::vector<std::array<f2, 3>> lots; // lots: centre, axis, half size of everything built
+  uint32_t worldIndexCount = 0, decalFirst = 0, decalCount = 0; Model cars[4], kei, wheel, cone, driver, helmet, steering, arm; f3 towerPos;
+  struct Crossing { f3 p; int rail; float s; f3 at[2], across[2], face[2], lamp[2][2]; bool closed = false; float down = 0; }; std::vector<Crossing> levelCrossings; struct Station { int rail; float s; }; std::vector<Station> stations; struct Spinner { int kind; f3 p, axis; float speed; }; std::vector<Spinner> spinners; // props that turn round axis: wind turbines, the big wheel
+  void build(const std::string& models);  // everything below, then clusters + instanced and dynamic models appended to one vertex/index buffer
+  int prop(const std::string& name) const { for (size_t k = 0; k < props.size(); k++) if (props[k].name == name) return int(k); fprintf(stderr, "no model called %s\n", name.c_str()); exit(1); }
+  int put(int prop, f3 p, float yaw, float scale = 1, f3 color = {1, 1, 1});     // returns a handle that stays valid while the world is being built
+  void putRail(int prop, f3 a, f3 b, bool flip, Rail* rail);                      // a piece of barrier from a to b; flip: its back faces the other side
+  void stretch(float rise, float length); // leans the prop placed last by `rise` metres per metre along its z axis and stretches it `length` times
+  int hiddenVer = 0; std::vector<int> hiddenLog; void hide(int placedIndex, bool yes) { if (placedIndex >= 0) { placed[size_t(placedIndex)].hidden = yes; hiddenVer++; hiddenLog.push_back(placedIndex); } } // hiddenLog: what changed since the renderer last looked
+ private:
+  Mesh propMesh; void loadModels(const std::string& path); void loadPacks(const std::string& dir); void showroom(const char* names); void makeProps(); void addProp(const char* name, const std::vector<Mesh>& lods, f3 far, bool plant, float trace); void buildWorld(); void buildPlaces(); void cluster(); void tile(); void stress();
+};
+Mesh makeCoupe(float cell); Mesh makeCar(int model, float cell); Mesh makeKei(float cell); Mesh makeWheel(int seg); Mesh makeCone(); Mesh makeCabin(int m); Mesh makeDriver(); Mesh makeHelmet(); Mesh makeSteering(); Mesh makeArm(); Mesh makeGinkgo(int seed, int lod);
+// Sign atlas layout (v grows downward). kind: 0 vertical sign, 1 horizontal sign, 2 billboard, 3 road sign, 4 misc
+inline f4 atlasRect(int kind, int i) {
+  const float S = 1 / 4096.f; float x = 0, y = 0, w = 0, h = 0;
+  switch (kind) { case 0: w = 256; h = 1024; x = (i % 16) * 256.f; y = 0; break; case 1: w = 1024; h = 256; x = (i % 4) * 1024.f; y = 1024 + (i / 4 % 4) * 256.f; break;
+    case 2: w = 1024; h = 1024; x = (i % 4) * 1024.f; y = 2048; break; case 3: w = 1024; h = 512; x = (i % 4) * 1024.f; y = 3072; break; default: w = 512; h = 512; x = (i % 8) * 512.f; y = 3584; }
+  return simd_make_float4((x + 3) * S, (y + 3) * S, (x + w - 3) * S, (y + h - 3) * S);
+}
+f3 atlasColor(int kind, int i);  // dominant glow colour of a sign, used for the light it casts

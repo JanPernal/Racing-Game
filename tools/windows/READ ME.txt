@@ -1,0 +1,38 @@
+NEON SHUTO - first test version for Windows
+
+START
+1. Right-click the zip file and choose "Extract All".
+2. Open the new folder and double-click "Neon Shuto.exe".
+3. Windows may say "Windows protected your PC", because the program is not signed.
+   Choose "More info", then "Run anyway".
+4. Wait while "building the world..." is shown. The first start takes longest.
+
+NEEDS
+64-bit Windows 10 (version 1903 or newer) or Windows 11, a graphics chip with
+Direct3D 11 and about 2 GB of graphics memory, 8 GB of memory. Nothing to install.
+
+KEYS                                      XBOX CONTROLLER
+W A S D or arrows   drive                 triggers, left stick   drive
+Space               handbrake             A                      handbrake, choose
+V                   look back             LB                     look back
+C                   camera                Y                      camera
+R                   back to the road      B                      back to the road, back
+M                   map                   View                   map
+X                   driving help          D-pad right            driving help
+T                   travel                D-pad left             travel
+P                   photo camera          Menu                   pause
+Esc                 pause, back
+F or Alt+Enter      full screen
+G                   next quality preset
+Tab                 frame rate
+
+IF IT IS SLOW
+Settings > Graphics > 3D resolution: 67 % or 50 %, and Detail distance lower.
+
+WHAT IS SIMPLER THAN ON THE MAC
+No ray tracing, mirror reflections or baked light. Settings that mention them, HDR,
+MetalFX and output resolution do nothing here yet.
+
+IF IT DOES NOT START OR STOPS
+A window shows the reason. Please send a photo of it, or this file:
+press Windows+R, paste   %LOCALAPPDATA%\Neon Shuto\log.txt   and press Enter.

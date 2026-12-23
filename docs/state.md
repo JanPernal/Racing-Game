@@ -1,0 +1,139 @@
+# Neon Shuto: state
+
+Racing game for Apple Silicon Macs. Own engine in C++20 / Objective-C++ on Metal, no game engine. Surfaces, clouds and a few street objects are scans, see Scans.
+Roads and land come from `assets/map/map.bin`, compiled from the drawn plan (see Map). Signs and audio are generated at launch. Models come from
+`assets/models.nsm` (`tools/make_assets.py`) and `assets/packs/` (`tools/world/*.py`), all built in Blender. Needs macOS 15 or later and a GPU with ray tracing.
+
+## Run
+
+    cmake -S . -B build && cmake --build build -j8
+    open "build/Neon Shuto.app"
+
+The app is self-contained and runs from any drive. Only the settings (a small text file in Application Support) are stored on the internal drive.
+
+Drive WASD or arrows, Space handbrake, C camera (7, the last is the cockpit), P photo camera, V look back, R reset, M map, F full screen, G graphics preset, Esc pause, Tab telemetry,
+B debug views, X driving assist (simulation, sport, assisted), T travel to the next place in free roam. Menus: arrows, Enter, Esc, Q/E page, or the mouse.
+Gamepads: triggers, left stick, A handbrake, Y camera, B reset, Menu pause, Options map.
+The title screen offers Shuto Circuit (3 laps), Bayshore Expressway (1 lap), free roam, the garage (5 cars, 8 paints), the map and settings.
+
+## Layout
+
+- `src/geometry`, `track`, `physics`, `synth`, `settings`, `nav`: portable simulation (480 or 960 Hz), engine and effect sounds, settings table, route finding.
+- `CARS` in `physics.cpp`: every car's name, body, engine note, weight, wheelbase and drive split. Bodies: `bodySdf` in `models.cpp`, look: `otherBody` in `1_common.metal`.
+- `src/track.cpp`: loads the map file (roads, land, regions) and works out rails, road ends and the ground under a wheel.
+- `src/world.cpp` (land, roads, bridges, water, rail lines), `src/places.cpp` (buildings, plants, furniture, landmarks), both on `builder.h`; `src/life.cpp` (traffic, trains, level crossings, turbines); `models.cpp`, `atlas.mm`: cars, signs. `scene.cpp` loads models,
+  splits the world into clusters and sorts placed props into tiles.
+- `tools/make_assets.py`: `Blender -b --factory-startup --python tools/make_assets.py [-- --preview out.png name1,name2]`. Material numbers must match `enum Mat`.
+- `src/renderer.mm`, `shaders/`: the frame. `src/shared.h` is included by both C++ and Metal.
+- `src/game.cpp`: rules, cameras, particles, weather, HUD, menus, map, garage. `src/cinema.cpp`: race intro, replays, photo camera. `src/audio.mm`: sends `synth` to the speakers. `src/main.mm`: window, display modes, input, tools.
+
+## Scans
+
+- `scans/` (380 MB, needed only to rebuild): 30 files from Poly Haven and ambientCG, all CC0: free for commercial use, no credit needed. The game itself needs only `assets/surfaces` (60 MB) and `assets/models.nsm`.
+- `tools/make_surfaces.py [-- layer numbers]` (in Blender, needs ffmpeg) evens out brightness and colour cast and packs each scan into three pictures. 90 to 93 are the skies. Layer numbers are `enum Layer` in `shared.h`; layers 3, 4, 6 and 7 are still drawn by `genTex`.
+- `texA` stores the square root of colour (use `triA`, `ground` or `unroot`), except layers 6 and 7, which are plain noise. `ground()` hides repeats by blending two shifted copies.
+- `scanned()` in `make_assets.py` thins out a scanned object; it is drawn with `M_SCAN`, whose parameter is the layer. The fern's outline comes from its roughness picture, because the JPG has no transparency.
+- Skies are maps of cloud thickness and shade (`cloudMap`), lit by the game's own sun. Cloud shadows on the ground still use noise and do not match the picture.
+- The plaster scan peels badly, so only one house in six wears it.
+
+## Frame
+
+Acceleration structure, fog, G-buffer, direct light with a shadow and an occlusion ray, one reflection ray, temporal and
+spatial denoise, composite, rain, MetalFX temporal upscale, motion blur and depth of field, bloom, tone map and HUD.
+Occlusion is traced on alternating pixels and fog on alternating cells; history fills the gaps.
+
+Dynamic resolution reacts to missed refreshes, not GPU timestamps. Timestamps include other apps and clock scaling and misled it.
+
+## Map
+
+7 x 7 km, drawn after `docs/reference` (region sketch and road sketch, 5 m per pixel). To change it, edit `tools/world/roads.txt`, then:
+
+    PY=<Blender's python>; $PY tools/world/mapfile.py [picture.png]   # about 40 s, writes assets/map/map.bin
+    build/map_test assets/map/map.bin && cmake --build build && ctest --test-dir build
+
+- `biome.py` regions, `plan.py`/`net.py` roads, junctions, interchanges and side streets, `height.py` land and road heights, `mapfile.py` everything into one file.
+- Road kinds: autobahn, highway (both without any level junction), main, small, ramp, ring (roundabout), rail, river. Main and small roads reach a motorway only by ramp.
+- `height.solve` keeps roads apart in height, within a grade and within a crest radius for their speed. The `far` rules hold the same limits over 24, 72 and 216 m; without them it never converges and cars take off over motorway bridges.
+- `height.erode` cuts gullies into the high mountains; it leaves 45 m around every road alone.
+- `height.PADS`: flat ground for the airport and the port. Roads that end there have no end wall (`Net::onPad`).
+- Regions: neon city (neon signs in about a third of it), modern houses, suburbs, coast, nature, traditional, hills, high mountains, lake. `Game::daylight` grades each one.
+- Edges: sea in the west, mountains elsewhere, continued 5.6 km beyond the map.
+
+## Open world
+
+- 370,000 props are drawn instanced with up to three levels of detail. Only props near the camera (at most 700) take part in ray tracing.
+- Leaves are cut out in `gFSLeaf`; rays still see whole cards.
+- Rain cover is a 1024 m map that wraps around and traces only the strips that come into view.
+- Baked light: a fine probe grid in the city, a coarse one that follows the terrain (and the road inside the tunnel) elsewhere.
+- Barriers are chains of rails, not boxes: separate boxes made cars stop dead at their joints.
+- Traffic follows its lane without tyre physics until something hits it, then it becomes a free body.
+
+## Light, wreckage and film
+
+- `Game::daylight` puts the sun and moon where they stand over Tokyo in late October; `Frame.key` is whichever lights the scene. The daytime sky is a small lookup table (`skyLut`). Daylight probes are baked once as sky visibility and scaled by the sky, so the clock can run freely.
+- Grading follows the light (`Frame.grade`), setting "Colour style". Lamps switch on by dusk (`lampOn`).
+- What can break has a `Stuff` and a `strength` (closing speed in m/s). Bridge and tunnel walls, buildings, poles and the oldest trees are SOLID. `World::mend` puts things back once they are out of sight.
+- A `Model` starts with its pure window triangles (`solid`), which are left out of the G-buffer and ray tracing; `glassFS` lays the panes over the picture.
+- Replays store 30 poses a second for 55 s and the moments things broke. They never touch the simulation: cars, wreckage and damage are restored afterwards, and `--soak` checks it. Traffic cones are not replayed.
+- Pictures from the photo camera go to `Pictures/Neon Shuto`.
+- `Music` in `synth.cpp` is generated; `AudioParams.mood` decides how many instruments play.
+
+## Settings
+
+Texture filter, shadow, occlusion, reflection, fog and water levels are compiled into the shaders; a change rebuilds them in the background and swaps them in.
+Not built: tessellation and texture streaming. Surfaces are computed from small tiling textures, so everything fits in about 1 GB and there is nothing to stream.
+NVIDIA Reflex and exclusive full screen do not exist on a Mac; "Low latency: on + boost" starts each frame as late as possible instead.
+
+## Windows
+
+A basic version, built on the Mac, that needs nothing installed. **Never run on Windows yet** (no Windows machine here); its drawing code was checked through a Metal stand-in and its shader with clang's HLSL front end, not with Microsoft's compiler.
+
+1. Compiler: llvm-mingw, unpacked in `/Volumes/Disk/MacFiles/llvm-mingw/`; `T` is its folder.
+2. `cmake -S . -B build/windows -DNS_PORTABLE=ON -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_CXX_COMPILER=$T/bin/x86_64-w64-mingw32-clang++ -DCMAKE_RC_COMPILER=$T/bin/x86_64-w64-mingw32-windres -DCMAKE_EXE_LINKER_FLAGS=-static && cmake --build build/windows -j8`
+3. `"Neon Shuto" --export art.bin` with the Mac game (textures, signs, font and map picture; again after any change to them), then `zsh tools/windows/pack.sh art.bin` makes `build/Neon Shuto Windows.zip`.
+
+- `src/main_win.cpp`: window, keys, mouse, XInput, WASAPI, settings, log (`%LOCALAPPDATA%\Neon Shuto\log.txt`, shown in a message box when it stops).
+- `src/renderer_basic.cpp` + `shaders/basic.hlsl`: class `Renderer` without ray tracing: 4x MSAA, three shadow cascades, lamp grid, fog, particles, interface. It draws only through `src/gpu.h`; `src/gpu_d3d11.cpp` is that on Direct3D 11.
+- Missing there: ray-traced and wet reflections, baked light, HDR, upscaling; their settings are shown but do nothing.
+- `cmake -S . -B build/portable -DNS_PORTABLE=ON` on the Mac runs the same tests with `src/vec.h` instead of Apple's simd.
+
+## Tools (no window needed)
+
+- `--check`: finds anything solid standing on a road, then drives every road in the middle and along both edges looking for sudden stops. Run it after every map change.
+- `--intro` films the start, `--replay s` plays the last stretch back for s seconds, `--hour h` sets the clock, `--steer s t` drives by hand from second t.
+- `--soak`: replays, a finished race, then ten simulated minutes of random driving and menu keys; fails on NaN, falling out of the world or too many instances.
+- `--roam 0-11` or `--course 0-1` with `--shot` and `--pace` picks the place.
+
+- `--shot out.png [--t s] [--cam 0-6] [--at x y z tx ty tz] [--title] [--finish] [--size w h] [--debug n] [--set key value] [--ui map|pause|photo|garage|settings0..5] [--go place] [--scratch] [--near model n distance angle] [--cloud 0-1]`
+- `--bench`: time per pass. The MetalFX line reads far too high (idle clocks); trust "sustained frame time".
+- `--pace [--t s]`: 60 Hz deadline test with dynamic resolution on.
+- `NS_AUTOSTART=1 NS_LOG=1 NS_MUTE=1`: the real window with the AI driving. It renders nothing while hidden or on another Space, unless `NS_HIDDEN=1` and VSync is off. `NS_SETTINGS=file` uses another settings file.
+
+## Learned the hard way
+
+- MetalFX wants `jitterOffset = +jitter` here. The other sign still looks plausible but leaves edges jagged.
+- `visRaw` is 8-bit unsigned: 0 marks "no occlusion sample", values are stored as `ao * .9 + .1`.
+- More early-outs in the light loop made it slower (SIMD divergence).
+- The MacBook Air throttles: the same frame went from 17 to 29 ms after a few minutes of benchmarks. Test with a long `--pace`.
+
+## Performance
+
+- Hidden by buildings: up to 24 nearby buildings (`Scene::occluders`, exact boxes) hide clusters and prop tiles when all eight corners of a box lie behind one and the same block. City: 968 clusters drawn becomes 320, about 13% less G-buffer time. `--no-occlusion` turns it off; seven views were compared, six identical, one within normal run-to-run noise.
+- Also in: instanced props with up to three detail levels, frustum culling per cluster and tile, baked light probes, dynamic resolution with MetalFX, sun rays of 140 m for reflections and 180 m for haze, window reflections traced only within 45 m, lossy GPU compression of the surface textures (63 MB less in all), particle and debris pools reserved once (3000 and 320).
+- Measured and left alone: simulation, AI included, is 0.07 ms per frame; far props are 0.01M triangles in the city and 0.02M in the forest, so impostors would save almost nothing; everything fits in 900 MB, so nothing is streamed.
+- `--bench` also prints simulation and encoding time, triangles per detail level and how many boxes buildings hid. The chip has no fan: compare versions by alternating runs, never one after the other.
+
+## Status, 2026-12-23 (scans built in)
+
+- Passed on this version: the three tests in both builds, `--check` (0 of 15,866 blocked, 0 sudden stops), `--soak`, all 61 setting values, Metal API validation in four scenes.
+- `--pace` against the version before (`build/backup4`), 5 s each, alternated: city at night 1.7 to 2.0% missed at scale 0.51 (before 1.3% at 0.52), forest 0.7% at 0.44 (before 1.0% at 0.45), suburb 0% for both. GPU memory 908 MB (before 755), launch about 0.7 s longer, app 78 MB (before 15).
+- NOT DONE: the independent code review of the scan changes was stopped before it reported. Check first: square-root colour in `texA`, texture bindings in every encoder, changing the texture setting while the game runs, colliders of the new street objects.
+
+## Status, 2026-12-22 (before the scans)
+
+- `physics_test`, `audio_test`, `game_test`: 0 failures, normal and portable build. `--check`: 0 of 15,866 road samples blocked, 0 sudden stops. `--soak`: ok, six replays put every broken thing back, a finished race starts its replay and ENTER races again.
+- All 61 setting values render. Metal API validation clean in four scenes.
+- `--pace` on a warm chip, 3 s each, alternated with the version before: city 3 to 7% missed refreshes at scale 0.37 to 0.45 (before: 6 to 25% at 0.37 to 0.52); forest in low sun 6 to 14% at 0.37 to 0.40 (before, at night: 1 to 5% at 0.49). At night the two sustain about the same frame time; sunlight itself costs roughly 1.5 to 2 ms.
+- Not tested: a visible window (switching display modes, HDR on screen, measured latency), driving by a person, gamepad, sound by ear, live resize, Windows.
+- Known: traffic cars can pass through each other; race opponents do not see traffic, and share one performance level whatever their body; cones are not replayed; poles, lamps and buildings do not break.
+- Ideas next: better car models, lamp depth and badges, Windows renderer, pedestrians, races on the pass.
