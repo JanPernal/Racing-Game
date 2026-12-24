@@ -1,0 +1,24 @@
+// The functions of the maths library that the world is built with. Windows brings its own, whose last digit depends on its version and on the processor. One different digit moves
+// a tree, and with it everything placed after it, and the light in assets/baked would no longer fit. These give the same result on every PC: worked out in double precision, then rounded once.
+#include <cstdint>
+#include <cstring>
+extern "C" double fmod(double, double);
+static constexpr double PI = 3.14159265358979323846, LN2_HI = 6.93147180369123816490e-01, LN2_LO = 1.90821492927058770002e-10;
+static double flip(double x, double sign) { return __builtin_copysign(x, sign); }
+static double sine(double x, int turn) { // sin(x + turn quarter turns): brought to within an eighth of a turn, then a polynomial
+  if (!(x > -1e5 && x < 1e5)) x = fmod(x, 2 * PI); const double k = double(int64_t(x * (2 / PI) + (x < 0 ? -.5 : .5))), r = x - k * 1.57079632673412561417e+00 - k * 6.07710050650619224932e-11, z = r * r; const int q = int(int64_t(k) + turn) & 3;
+  const double v = q & 1 ? 1 - z / 2 + z * z * (4.16666666666666019037e-02 + z * (-1.38888888888741095749e-03 + z * (2.48015872894767294178e-05 + z * (-2.75573143513906633035e-07 + z * (2.08757232129817482790e-09 + z * -1.13596475577881948265e-11))))) : r + r * z * (-1.66666666666666324348e-01 + z * (8.33333333332248946124e-03 + z * (-1.98412698298579493134e-04 + z * (2.75573137070700676789e-06 + z * (-2.50507602534068634195e-08 + z * 1.58969099521155010221e-10))))); return q & 2 ? -v : v; }
+static double power(double x) { // e to the x
+  if (x != x) return x; if (x > 700) return __builtin_inf(); if (x < -700) return 0; const double k = double(int64_t(x / (LN2_HI + LN2_LO) + (x < 0 ? -.5 : .5))), r = x - k * LN2_HI - k * LN2_LO; double s = 1; for (int i = 13; i; i--) s = 1 + s * r / i; const int64_t b = (int64_t(k) + 1023) << 52; double p; memcpy(&p, &b, 8); return s * p; }
+static double natural(double x) { // logarithm
+  if (x != x || x < 0) return __builtin_nan(""); if (x == 0) return -__builtin_inf(); if (x > 1e300) return x; int64_t b; memcpy(&b, &x, 8); int64_t e = (b >> 52) - 1023; b = (b & 0xfffffffffffffll) | 0x3ff0000000000000ll; double m; memcpy(&m, &b, 8); if (m > 1.41421356237309504880) { m /= 2; e++; } const double s = (m - 1) / (m + 1), z = s * s; double t = 0; for (int i = 21; i > 0; i -= 2) t = t * z + 1.0 / i; return double(e) * LN2_HI + (2 * s * t + double(e) * LN2_LO); }
+static double angle(double x) { // arc tangent
+  const double a = __builtin_fabs(x); if (a != a) return x; if (a > 1) return flip(PI / 2 - angle(1 / a), x); const double c = double(int(a * 4 + .5)) / 4; static const double AT[5] = {0, 0.24497866312686415417, 0.46364760900080611621, 0.64350110879328438680, 0.78539816339744830962}; const double r = (a - c) / (1 + a * c), z = r * r; double t = 0; for (int i = 17; i > 0; i -= 2) t = 1.0 / i - z * t; return flip(AT[int(c * 4)] + r * t, x); }
+static double angle(double y, double x) { if (x != x || y != y) return x + y; const bool back = __builtin_signbit(x); if (y == 0) return back ? flip(PI, y) : y; if (__builtin_isinf(x) && __builtin_isinf(y)) return flip(back ? 3 * PI / 4 : PI / 4, y); const double a = x == 0 ? PI / 2 : angle(__builtin_fabs(y / x)); return flip(back ? PI - a : a, y); }
+extern "C" {
+float sinf(float x) { return x == 0 ? x : float(sine(x, 0)); } float cosf(float x) { return float(sine(x, 1)); } float tanf(float x) { return x == 0 ? x : float(sine(x, 0) / sine(x, 1)); }
+float atanf(float x) { return x == 0 ? x : float(angle(x)); } float atan2f(float y, float x) { return float(angle(double(y), double(x))); } float asinf(float x) { return x == 0 ? x : float(angle(double(x), __builtin_sqrt((1 - double(x)) * (1 + double(x))))); } float acosf(float x) { return float(angle(__builtin_sqrt((1 - double(x)) * (1 + double(x))), double(x))); }
+float expf(float x) { return float(power(x)); } float exp2f(float x) { return float(power(x * (LN2_HI + LN2_LO))); } float logf(float x) { return float(natural(x)); } float log2f(float x) { return float(natural(x) / (LN2_HI + LN2_LO)); } float log10f(float x) { return float(natural(x) / 2.30258509299404568402); }
+float hypotf(float x, float y) { return float(__builtin_sqrt(double(x) * double(x) + double(y) * double(y))); } float tanhf(float x) { if (x == 0) return x; const double a = power(-2 * __builtin_fabs(double(x))); return float(flip((1 - a) / (1 + a), x)); }
+float powf(float x, float y) { if (y == 0 || x == 1) return 1; const bool whole = double(y) == double(int64_t(__builtin_fabsf(y) < 9e18f ? y : 0)) || __builtin_fabsf(y) >= 9e18f, odd = whole && __builtin_fabsf(y) < 9e15f && (int64_t(y) & 1); if (x == 0) { const float v = y > 0 ? 0 : __builtin_inff(); return odd ? __builtin_copysignf(v, x) : v; } if (x < 0 && !whole) return __builtin_nanf(""); const double v = power(double(y) * natural(__builtin_fabs(double(x)))); return float(x < 0 && odd ? -v : v); }
+}

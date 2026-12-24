@@ -1,4 +1,4 @@
-NEON SHUTO - first test version for Windows
+NEON SHUTO - test version for Windows, now with ray tracing
 
 START
 1. Right-click the zip file and choose "Extract All".
@@ -9,7 +9,8 @@ START
 
 NEEDS
 64-bit Windows 10 (version 1903 or newer) or Windows 11, a graphics chip with
-Direct3D 11 and about 2 GB of graphics memory, 8 GB of memory. Nothing to install.
+Direct3D 11, 8 GB of memory. Nothing to install. Ray tracing needs an NVIDIA RTX,
+AMD RX 6000, Intel Arc or newer card with a current driver and 4 GB or more.
 
 KEYS                                      XBOX CONTROLLER
 W A S D or arrows   drive                 triggers, left stick   drive
@@ -27,11 +28,24 @@ G                   next quality preset
 Tab                 frame rate
 
 IF IT IS SLOW
-Settings > Graphics > 3D resolution: 67 % or 50 %, and Detail distance lower.
+Settings > Graphics > DLSS Super Resolution: Quality or Performance (RTX cards),
+otherwise 3D resolution: 67 % or 50 %. Then Detail distance lower.
 
-WHAT IS SIMPLER THAN ON THE MAC
-No ray tracing, mirror reflections or baked light. Settings that mention them, HDR,
-MetalFX and output resolution do nothing here yet.
+ONLY ON WINDOWS (Settings)
+Display:   NVIDIA Reflex (GeForce cards), DLSS Frame Generation (RTX 40 or newer),
+           HDR brightness. For HDR, first turn on HDR for the display in the Windows
+           settings.
+Graphics:  DLSS Super Resolution (RTX cards), FidelityFX CAS sharpening,
+           3D resolution up to 150 %.
+
+WITHOUT A RAY TRACING CARD
+The game draws a simpler picture: no ray tracing, mirror reflections or baked light.
+Settings that mention them, HDR and 3D resolution then do little or nothing.
+
+LICENCES
+dxcompiler.dll is Microsoft's DirectX Shader Compiler, see data\LICENSE-LLVM.txt.
+The folder "nvidia" holds NVIDIA DLSS, Reflex and Streamline, (c) NVIDIA Corporation,
+under the licences in that folder. The game also runs without it.
 
 IF IT DOES NOT START OR STOPS
 A window shows the reason. Please send a photo of it, or this file:

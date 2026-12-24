@@ -82,18 +82,16 @@ Dynamic resolution reacts to missed refreshes, not GPU timestamps. Timestamps in
 
 Texture filter, shadow, occlusion, reflection, fog and water levels are compiled into the shaders; a change rebuilds them in the background and swaps them in.
 Not built: tessellation and texture streaming. Surfaces are computed from small tiling textures, so everything fits in about 1 GB and there is nothing to stream.
-NVIDIA Reflex and exclusive full screen do not exist on a Mac; "Low latency: on + boost" starts each frame as late as possible instead.
+NVIDIA Reflex and DLSS (in the Windows version) and exclusive full screen do not exist on a Mac; "Low latency: on + boost" starts each frame as late as possible instead.
 
 ## Windows
 
-The DirectX 12 version with ray tracing is in progress: goal, state, setup and next steps are in [windows.md](windows.md).
+DirectX 12 with ray tracing, the same picture as here, and a basic version on Direct3D 11 for cards that cannot do that. State, setup, measurements and what was not tested: [windows.md](windows.md).
 
-What exists is a basic version on Direct3D 11 that needs nothing installed. **Never run on Windows yet**; its drawing code was checked through a Metal stand-in.
-
-- On a Mac: llvm-mingw, `T` is its folder. `cmake -S . -B build/windows -DNS_PORTABLE=ON -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_CXX_COMPILER=$T/bin/x86_64-w64-mingw32-clang++ -DCMAKE_RC_COMPILER=$T/bin/x86_64-w64-mingw32-windres -DCMAKE_EXE_LINKER_FLAGS=-static && cmake --build build/windows -j8 --target pack` makes `build/windows/Neon Shuto Windows.zip`.
+- On a Mac: llvm-mingw, `T` is its folder. `cmake -S . -B build/windows -DNS_PORTABLE=ON -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_CXX_COMPILER=$T/bin/x86_64-w64-mingw32-clang++ -DCMAKE_RC_COMPILER=$T/bin/x86_64-w64-mingw32-windres -DCMAKE_EXE_LINKER_FLAGS=-static -DNS_DXC=<folder with dxcompiler.dll> && cmake --build build/windows -j8 --target pack` makes `build/windows/Neon Shuto Windows.zip`.
 - `src/main_win.cpp`: window, keys, mouse, XInput, WASAPI, settings, log (`%LOCALAPPDATA%\Neon Shuto\log.txt`, shown in a message box when it stops).
 - `src/renderer_basic.cpp` + `shaders/basic.hlsl`: class `Renderer` without ray tracing: 4x MSAA, three shadow cascades, lamp grid, fog, particles, interface. It draws only through `src/gpu.h`; `src/gpu_d3d11.cpp` is that on Direct3D 11.
-- Missing there: ray-traced and wet reflections, baked light, HDR, upscaling; their settings are shown but do nothing.
+- Missing in the basic version: ray-traced and wet reflections, baked light, HDR, upscaling; their settings are shown but do nothing.
 - `cmake -S . -B build/portable -DNS_PORTABLE=ON` on the Mac runs the same tests with `src/vec.h` instead of Apple's simd.
 
 ## Tools (no window needed)

@@ -14,9 +14,20 @@ Settings::Settings() {
     {PAGE_DISPLAY, "low_latency", "Low latency", "Reads your controls as late as possible before each frame, the way Reflex does. Applies while VSync is on", {"OFF", "ON", "ON + JUST IN TIME"}, 1},
     {PAGE_DISPLAY, "hdr", "HDR", "Brighter lamps and reflections on displays that support it", ONOFF, 0},
     {PAGE_DISPLAY, "telemetry", "Telemetry", "Frame rate, latency and graphics load on screen", {"OFF", "FPS", "FULL"}, 0},
+#ifdef _WIN32
+    {PAGE_DISPLAY, "hdr_white", "HDR brightness", "How bright ordinary white is in HDR, in nits. Lamps and the sun go higher", {"100", "150", "200", "250", "300", "400"}, 2},
+    {PAGE_DISPLAY, "reflex", "NVIDIA Reflex", "Your controls reach the screen sooner. Boost keeps the clock of the card up", {"OFF", "ON", "ON + BOOST"}, 1},
+    {PAGE_DISPLAY, "frame_generation", "DLSS Frame Generation", "Adds pictures between the drawn ones: smoother, not quicker to steer. 3x, 4x: RTX 50", {"OFF", "2x", "3x", "4x"}, 0},
+#endif
 
     {PAGE_GRAPHICS, "preset", "Quality preset", "Sets everything on this page and most of Effects at once", {"LOW", "MEDIUM", "HIGH", "ULTRA", "CUSTOM"}, 2},
+#ifdef _WIN32
+    {PAGE_GRAPHICS, "render_scale", "3D resolution", "Automatic adapts so the frame rate holds. Above 100 % edges get smoother still", {"AUTOMATIC", "50 %", "67 %", "80 %", "100 %", "125 %", "150 %"}, 0},
+    {PAGE_GRAPHICS, "dlss", "DLSS Super Resolution", "Rebuilds a sharp image from fewer pixels, DLAA from all. Replaces 3D resolution", {"OFF", "DLAA", "QUALITY", "BALANCED", "PERFORMANCE", "ULTRA PERFORMANCE"}, 0},
+    {PAGE_GRAPHICS, "cas", "FidelityFX CAS", "AMD's sharpening, on every graphics card. Replaces Sharpening on the camera page", {"OFF", "LOW", "MEDIUM", "HIGH"}, 0},
+#else
     {PAGE_GRAPHICS, "render_scale", "3D resolution", "Automatic adapts so the frame rate holds. MetalFX rebuilds the full image from it", {"AUTOMATIC", "50 %", "67 %", "80 %", "100 %"}, 0},
+#endif
     {PAGE_GRAPHICS, "textures", "Texture resolution", "Size of each surface texture", {"512", "1024", "2048"}, 1},
     {PAGE_GRAPHICS, "anisotropic", "Anisotropic filter", "Keeps road and walls sharp at flat angles", {"OFF", "2x", "4x", "8x", "16x"}, 3},
     {PAGE_GRAPHICS, "detail", "Detail distance", "How far away trees, houses and street furniture keep their detail", {"NEAR", "NORMAL", "FAR", "VERY FAR"}, 1},

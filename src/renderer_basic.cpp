@@ -1,9 +1,12 @@
-// The basic renderer, for systems without Metal: sun or moon with shadows, lamps, sky, haze and simplified materials. It draws the same world, game
+// The basic renderer, for graphics cards that cannot trace rays: sun or moon with shadows, lamps, sky, haze and simplified materials. It draws the same world, game
 // and interface as renderer.mm, but traces no rays. Everything it needs from the system goes through gpu.h; its shaders are in shaders/basic.hlsl.
-#include "renderer.h"
+#include "renderer_win.h"
+#include "gpu_d3d11.h"
 #include "bake.h"
 #include "gpu.h"
 #include <chrono>
+#undef near // leftovers of 16-bit Windows
+#undef far
 Gpu* gpu = nullptr;
 namespace {
 constexpr uint32_t MAX_COPIES = 160000, MAX_PARTS = 6000, MAX_MARKS = 60000, PAGE_VERTS = 3000000, SHADOW = 2048; constexpr int CASCADES = 3; constexpr float REACH[CASCADES] = {22, 85, 330}, FAR_VIEW = 1400;
@@ -15,10 +18,10 @@ double seconds() { return std::chrono::duration<double>(std::chrono::steady_cloc
 struct Planes { f4 p[6]; int n = 0; bool operator()(f3 lo, f3 hi) const { for (int i = 0; i < n; i++) { auto& q = p[i]; if (q.x * (q.x > 0 ? hi.x : lo.x) + q.y * (q.y > 0 ? hi.y : lo.y) + q.z * (q.z > 0 ? hi.z : lo.z) + q.w < 0) return false; } return true; } };
 f4 row(const m4& m, int r) { return simd_make_float4(m.columns[0][r], m.columns[1][r], m.columns[2][r], m.columns[3][r]); }
 }
-struct Renderer::Impl {
-  Renderer& R; Scene& S; std::vector<Page> pages; std::vector<uint32_t> farStart, farCount; std::vector<Copy> placed, copies; int copyB, blockB, lampB, cellB, movingB, partB, markB, art[5], shadowT = -1, msaa = -1, depthT = -1, colour = -1, photo = -1, W = 0, H = 0, slow = 0; float ev = 1, scale = 0; bool automatic = true; double last = 0;
+struct Basic final : Renderer::Impl {
+  std::vector<Page> pages; std::vector<uint32_t> farStart, farCount; std::vector<Copy> placed, copies; int copyB, blockB, lampB, cellB, movingB, partB, markB, art[5], shadowT = -1, msaa = -1, depthT = -1, colour = -1, photo = -1, W = 0, H = 0, slow = 0; float ev = 1, share = 0; bool automatic = true; double last = 0;
   enum { SOLID, LEAF, CAR, DECAL, PANE, SHADE, SHADE_LEAF, SKY, PUFF, DROP, FINISH, MARK, FINISH_PHOTO, MARK_PHOTO, LOOKS }; int look[LOOKS];
-  Impl(Renderer& r, Scene& s) : R(r), S(s) {}
+  using Impl::Impl;
   void split() { // hands the mesh to the graphics chip page by page
     auto& M = S.mesh; std::vector<uint32_t> cuts; for (auto& c : S.clusters) cuts.push_back(c.first); for (auto& p : S.props) for (int l = 0; l < p.lods; l++) cuts.push_back(p.first[l]); auto model = [&](const Model& m) { cuts.push_back(m.first); cuts.push_back(m.firstLow); }; for (auto& c : S.cars) model(c); for (auto* m : {&S.kei, &S.wheel, &S.cone, &S.driver, &S.helmet, &S.steering, &S.arm}) model(*m); for (auto& p : S.props) model(p.model); cuts.push_back(S.decalFirst);
     const uint32_t ni = uint32_t(M.i.size()); { const Heights h(S); FarLand far(S, h, uint32_t(M.v.size())); farStart = far.first; farCount = far.count; for (auto& f : farStart) { f += ni; cuts.push_back(f); } M.v.insert(M.v.end(), far.v.begin(), far.v.end()); M.i.insert(M.i.end(), far.i.begin(), far.i.end()); }
@@ -44,7 +47,7 @@ struct Renderer::Impl {
     double t0 = seconds(); auto lap = [&](const char* s) { double t = seconds(); fprintf(stderr, "  %-9s %5.0f ms\n", s, (t - t0) * 1000); t0 = t; }; looks(); lap("shaders"); pictures(dir + "/art.bin"); lap("pictures"); split(); lap("world"); lampGrid(); placed.reserve(S.placed.size()); for (auto& p : S.placed) placed.push_back(still(p.i)); lap("lamps");
     copyB = gpu->buffer(Gpu::VERTEX, nullptr, MAX_COPIES * sizeof(Copy), sizeof(Copy), true); blockB = gpu->buffer(Gpu::BLOCK, nullptr, sizeof(Constants), 0, true); movingB = gpu->buffer(Gpu::LIST, nullptr, 24 * sizeof(Light), sizeof(Light), true); partB = gpu->buffer(Gpu::LIST, nullptr, MAX_PARTS * sizeof(ParticleGPU), sizeof(ParticleGPU), true); markB = gpu->buffer(Gpu::LIST, nullptr, MAX_MARKS * sizeof(UIVert), sizeof(UIVert), true); shadowT = gpu->target(SHADOW, SHADOW, Gpu::DEPTH, 1, CASCADES, false); size(); }
   void size() { // automatic: at most about 1080p, less on a slow chip; the interface always has the full size
-    if (automatic) { if (scale <= 0) scale = std::min(1.f, sqrtf(2100000.f / (float(R.cfg.outW) * float(R.cfg.outH)))); } const int w = std::max(320, int(float(R.cfg.outW) * scale)), h = std::max(200, int(float(R.cfg.outH) * scale)); if (w == W && h == H) return; W = w; H = h; for (int t : {msaa, depthT, colour}) if (t >= 0) gpu->drop(t);
+    if (automatic) { if (share <= 0) share = std::min(1.f, sqrtf(2100000.f / (float(R.cfg.outW) * float(R.cfg.outH)))); } const int w = std::max(320, int(float(R.cfg.outW) * share)), h = std::max(200, int(float(R.cfg.outH) * share)); if (w == W && h == H) return; W = w; H = h; for (int t : {msaa, depthT, colour}) if (t >= 0) gpu->drop(t);
     msaa = gpu->target(W, H, Gpu::HDR, 4, 1, false); depthT = gpu->target(W, H, Gpu::DEPTH, 4, 1, false); colour = gpu->target(W, H, Gpu::HDR, 1, 1, true); }
   // Lists everything placed that passes `seen`, one entry per model and level of detail, and adds a copy for each. coarser: levels to go down (for shadows); least: ignore smaller things.
   template <class F> void props(std::vector<Draw>& out, f3 eye, float D, float limit, int coarser, float least, F&& seen) {
@@ -56,9 +59,9 @@ struct Renderer::Impl {
   int bound = -1, using_ = -1; void draw(const Draw& d, int as) { if (!d.count || !d.copies) return; size_t p = pages.size() - 1; while (p && pages[p].start > d.first) p--; if (int(p) != bound) { bound = int(p); gpu->mesh(pages[p].vertices, pages[p].indices, copyB); } if (as != using_) { using_ = as; gpu->use(look[as]); } gpu->draw(d.count, d.copies, d.first - pages[p].start, d.copy); R.stats.draws++; R.stats.tris += int(d.count / 3 * d.copies); }
   void begin(int c, int d, int layer, bool clear) { gpu->begin(c, d, layer, clear); bound = using_ = -1; }
 
-  void render(const FrameInput& in, bool window) {
+  void render(const FrameInput& in, bool window) override {
     const double t0 = seconds(); if (last > 0) R.stats.cpuMs += (float(t0 - last) * 1000 - R.stats.cpuMs) * .08f; last = t0; R.stats.gpuMs += (gpu->milliseconds() - R.stats.gpuMs) * .08f; R.stats.draws = R.stats.tris = 0;
-    if (automatic && window) { slow = R.stats.gpuMs > 19 ? slow + 1 : 0; if (slow > 90 && scale > .5f) { scale = std::max(.5f, scale * .85f); slow = -60; } } size(); R.stats.w = W; R.stats.h = H;
+    if (automatic && window) { slow = R.stats.gpuMs > 19 ? slow + 1 : 0; if (slow > 90 && share > .5f) { share = std::max(.5f, share * .85f); slow = -60; } } size(); R.stats.w = W; R.stats.h = H;
     const f3 eye = in.camPos, fw = norm(in.camFwd), rt = norm(simd_cross(fw, in.camUp)), up = simd_cross(rt, fw); const float ty = tanf(in.fovY / 2), tx = ty * float(R.cfg.outW) / float(R.cfg.outH), nz = .12f, D = R.cfg.detail;
     const m4 view = simd_matrix(simd_make_float4(rt.x, up.x, -fw.x, 0), simd_make_float4(rt.y, up.y, -fw.y, 0), simd_make_float4(rt.z, up.z, -fw.z, 0), simd_make_float4(-simd_dot(rt, eye), -simd_dot(up, eye), simd_dot(fw, eye), 1)), proj = simd_matrix(simd_make_float4(1 / tx, 0, 0, 0), simd_make_float4(0, 1 / ty, 0, 0), simd_make_float4(0, 0, 0, -1), simd_make_float4(0, 0, nz, 0));
     Constants c{}; c.viewProj = simd_mul(proj, view); c.cam = simd_make_float4(eye, in.time); c.camRight = simd_make_float4(rt, tx); c.camUp = simd_make_float4(up, ty); c.camFwd = simd_make_float4(fw, float(H)); c.sun = in.day.sun; c.key = in.day.key; c.keyCol = in.day.keyCol; c.cloudCol = in.day.cloudCol; c.weather = in.weather; c.lo = in.day.lo; c.hi = in.day.hi; c.mid = in.day.mid; c.world = simd_make_float4(WORLD_MIN_X, WORLD_MIN_Z, LIGHT_CELL, float(LIGHT_GRID_W)); c.speed = simd_make_float4(in.carVel, in.grain);
@@ -90,23 +93,10 @@ struct Renderer::Impl {
     gpu->use(look[SKY]); gpu->plain(3); using_ = -1; bound = -1; for (size_t i = 0; i < in.insts.size(); i++) if (in.insts[i].look == 2 && in.insts[i].m->glass && within(in.insts[i], eyes)) draw(thing(i, true), PANE);
     if (np) { gpu->use(look[PUFF]); gpu->plain(6, np); } if (in.rain > .05f) { gpu->use(look[DROP]); gpu->plain(6, uint32_t(7000 * R.cfg.drops)); }
     gpu->flatten(msaa, colour); if (!window && photo < 0) photo = gpu->target(R.cfg.outW, R.cfg.outH, Gpu::RGBA8, 1, 1, false); begin(window ? -2 : photo, -1, 0, false); bind(); gpu->show(4, colour); gpu->use(look[window ? FINISH : FINISH_PHOTO]); gpu->plain(3); if (nm) { gpu->use(look[window ? MARK : MARK_PHOTO]); gpu->plain(nm); } gpu->show(4, -1); }
+  void present(bool wait) override { gpu->present(wait); }
+  void scale(float s, bool auto_) override { automatic = auto_; share = auto_ ? 0 : clampf(s, .25f, 1); slow = 0; R.cfg.dynamicRes = false; }
+  void resize(int w, int h) override { if (w == R.cfg.outW && h == R.cfg.outH) return; R.cfg.outW = w; R.cfg.outH = h; if (photo >= 0) gpu->drop(photo); photo = -1; if (automatic) share = 0; gpu->resize(w, h); }
+  size_t memory() override { return gpu->memory(); }
+  bool pixels(std::vector<uint8_t>& o) override { return photo >= 0 && gpu->read(photo, o); }
 };
-Renderer::Renderer(Scene& s, RenderConfig c, const std::string& dir) : cfg(c), p(std::make_unique<Impl>(*this, s)) { p->init(dir); }
-Renderer::~Renderer() = default;
-void Renderer::render(const FrameInput& in, void* window) { p->render(in, window != nullptr); }
-void Renderer::setQuality(const Quality& q, bool) { cfg.q = q; }                    // textures, shadows and the rest have one fixed quality here
-bool Renderer::update() { return false; }
-bool Renderer::building() const { return false; }
-unsigned long Renderer::outFormat() const { return 0; }
-void Renderer::setScale(float s, bool automatic) { p->automatic = automatic; p->scale = automatic ? 0 : clampf(s, .25f, 1); p->slow = 0; cfg.dynamicRes = false; }
-void Renderer::resize(int w, int h) { if (w == cfg.outW && h == cfg.outH) return; cfg.outW = w; cfg.outH = h; if (p->photo >= 0) gpu->drop(p->photo); p->photo = -1; if (p->automatic) p->scale = 0; gpu->resize(w, h); }
-void Renderer::finish() {}
-bool Renderer::exportArt(const std::string&) { return false; }
-bool Renderer::bake(const std::string&) { return false; }
-size_t Renderer::memory() { return gpu->memory(); }
-void* Renderer::device() { return nullptr; }
-bool Renderer::savePNG(const std::string& path) { // plain PNG without compression
-  std::vector<uint8_t> px; const uint32_t w = uint32_t(cfg.outW), h = uint32_t(cfg.outH); if (p->photo < 0 || !gpu->read(p->photo, px) || px.size() != size_t(w) * h * 4) return false; std::vector<uint8_t> raw; raw.reserve((size_t(w) * 3 + 1) * h); for (uint32_t y = 0; y < h; y++) { raw.push_back(0); for (uint32_t x = 0; x < w; x++) for (int k = 0; k < 3; k++) raw.push_back(px[(size_t(y) * w + x) * 4 + size_t(k)]); }
-  uint32_t table[256]; for (uint32_t i = 0; i < 256; i++) { uint32_t c = i; for (int k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320u ^ (c >> 1) : c >> 1; table[i] = c; } FILE* f = fopen(path.c_str(), "wb"); if (!f) return false; bool ok = true; auto be = [](std::vector<uint8_t>& o, uint32_t v) { for (int s = 24; s >= 0; s -= 8) o.push_back(uint8_t(v >> s)); };
-  auto chunk = [&](const char* name, const std::vector<uint8_t>& d) { std::vector<uint8_t> o; be(o, uint32_t(d.size())); o.insert(o.end(), name, name + 4); o.insert(o.end(), d.begin(), d.end()); uint32_t c = ~0u; for (size_t i = 4; i < o.size(); i++) c = table[(c ^ o[i]) & 255] ^ (c >> 8); be(o, ~c); ok &= fwrite(o.data(), o.size(), 1, f) == 1; };
-  ok &= fwrite("\x89PNG\r\n\x1a\n", 8, 1, f) == 1; std::vector<uint8_t> head; be(head, w); be(head, h); for (uint8_t b : {8, 2, 0, 0, 0}) head.push_back(b); chunk("IHDR", head); std::vector<uint8_t> z = {0x78, 1}; uint32_t a = 1, b = 0; for (uint8_t v : raw) { a = (a + v) % 65521; b = (b + a) % 65521; } for (size_t i = 0; i < raw.size(); i += 65535) { const size_t n = std::min<size_t>(65535, raw.size() - i); z.push_back(i + n == raw.size()); z.push_back(uint8_t(n)); z.push_back(uint8_t(n >> 8)); z.push_back(uint8_t(~n)); z.push_back(uint8_t(~n >> 8)); z.insert(z.end(), raw.begin() + long(i), raw.begin() + long(i + n)); } be(z, b << 16 | a); chunk("IDAT", z); chunk("IEND", {}); return !fclose(f) && ok; }
+Renderer::Impl* startBasic(Renderer& r, Scene& s, const std::string& dir) { gpu = startD3D11(HWND(r.cfg.window), r.cfg.outW, r.cfg.outH, (dir + "/basic.hlsl").c_str()); auto* b = new Basic(r, s); b->init(dir); return b; }

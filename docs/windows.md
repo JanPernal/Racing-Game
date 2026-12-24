@@ -1,6 +1,6 @@
 # Windows version: DirectX 12 with ray tracing
 
-Handover, 2026-12-24. Everything needed to continue is in this repository; nothing depends on the Mac it came from.
+State of 2026-12-24, first worked on and run on a real Windows PC that day.
 
 ## Goal
 
@@ -10,12 +10,28 @@ The owner's words: "prepare the windows release to use direct x to make the same
 
 | Part | State |
 | --- | --- |
-| Basic version on Direct3D 11 (`src/renderer_basic.cpp`, `shaders/basic.hlsl`) | Works as a program: builds and packs. No ray tracing, simpler picture. **Never started on real Windows so far.** |
-| `tools/hlsl.py`: Metal shaders to HLSL | Done. All 32 entry points compile with Microsoft's dxc 1.10 (shader model 6.5). **What they draw has not been seen yet.** |
-| DirectX 12 renderer | Not begun. This is the next piece of work. |
-| Upscaling, HDR, fallback for cards without ray tracing, new release | Not begun. |
+| DirectX 12 renderer with ray tracing (`src/renderer_d3d12.cpp`, thin layer `src/gpu_d3d12.h`, extra passes `shaders/windows.hlsl`) | Works: every pass of `renderer.mm`, own temporal upscaler in place of MetalFX, HDR, baked light |
+| Basic version on Direct3D 11 (`src/renderer_basic.cpp`, `shaders/basic.hlsl`) | Works. Used when ray tracing tier 1.1 or shader model 6.5 is missing, or with `--basic` |
+| Settings only Windows has | DLSS Super Resolution and Frame Generation, NVIDIA Reflex, FidelityFX CAS, HDR brightness, 3D resolution above 100 % |
+| DLSS (`src/streamline.h`) | Works, through NVIDIA's Streamline. The owner agreed to its download and licence on 2026-12-24. All are off until the player chooses them |
+| FSR | Not in. AMD's SDK would be another download for the owner to decide on |
 
-Proven with a small test program through Apple's Game Porting Toolkit on the Mac: device, bottom and top level structures, and `RayQuery` in a compute shader return correct hits. That says nothing yet about a real NVIDIA driver.
+`src/renderer_win.h` is what both renderers share. No setting of these changes the simulation.
+
+Measured on an RTX 4070 SUPER with a Ryzen 7 9700X, night in the city, graphics time per frame:
+
+| Settings | Time |
+| --- | --- |
+| High, 1080p output, 56 % 3D resolution (the Mac's automatic), dry | 1.5 ms |
+| High, 1080p, 100 %, dry / rain | 3.0 / 3.2 ms |
+| Ultra, 1440p, 100 %, rain | 7.8 ms |
+| Ultra, 4K, 67 % / 100 %, rain | 8.5 / 16.6 ms |
+| Ultra, 1440p, DLSS: DLAA / Quality / Performance / Ultra Performance | 8.6 / 5.1 / 4.1 / 3.0 ms |
+| Ultra, 4K, DLSS: the same four | 18.2 / 10.5 / 8.7 / 5.8 ms |
+
+Start: 2.5 s (4.5 s with Streamline), the first one about 3 s longer because the shaders are compiled. 1.5 GB of graphics memory at 1080p High, 3.5 GB at 4K Ultra.
+
+**Not tested:** Microsoft's debug layer (Windows' optional feature "Graphics Tools" was not installed; `NS_DEBUG=1` or `2` uses it), AMD and Intel graphics cards, a controller, a real HDR display (HDR with frame generation ran with HDR forced on a normal display), frame generation above 2x (needs an RTX 50), DLSS on a PC without the plugins that the NVIDIA driver keeps in `C:\ProgramData\NVIDIA\NGX` (on the test PC Streamline took those, same version, instead of the ones shipped), VSync itself (the test PC's driver turns it off for every program), and the Mac build after these changes.
 
 ## Set up the PC
 
@@ -24,18 +40,19 @@ Tools, all free. Ask the owner before downloading.
 - Git, CMake 3.24 or newer, Ninja, Python 3.
 - The compiler this was built with: llvm-mingw 20261215 (clang 23, `ucrt`, x86_64), from github.com/mstorsjo/llvm-mingw. The Mac used the macOS archive; take the Windows one. clang-cl with Visual Studio's build tools should also work (`CMakeLists.txt` insists on clang), but that has never been tried.
 - Microsoft's shader compiler: `dxc_2026_11_26.zip` (v1.10.2611, 33 MB) from github.com/microsoft/DirectXShaderCompiler. SHA-256 `c3a3a2ae487b80907671eb2b141749a875fe316f50de228d1bf20eb96374f113`.
+- For DLSS: `streamline-sdk-v2.14.16.zip` (276 MB) from github.com/NVIDIA-RTX/Streamline. SHA-256 `32041e51db0cab709a271b72a352281b690c2abbd669a827809401a5dd23956b`. Unpack it and add `"-DNS_STREAMLINE=<its folder>"` to the first cmake command. Without it everything builds and runs, only without DLSS.
 - A current NVIDIA driver. For the debug layer: Windows' optional feature "Graphics Tools". PIX helps.
 
 With llvm-mingw's `bin` in `PATH`, in PowerShell:
 
     git clone --depth 1 https://github.com/JanPernal/Racing-Game.git
     cd Racing-Game
-    cmake -S . -B build/windows -G Ninja -DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-clang++ -DCMAKE_RC_COMPILER=x86_64-w64-mingw32-windres -DCMAKE_EXE_LINKER_FLAGS=-static
+    cmake -S . -B build/windows -G Ninja -DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-clang++ -DCMAKE_RC_COMPILER=x86_64-w64-mingw32-windres -DCMAKE_EXE_LINKER_FLAGS=-static "-DNS_DXC=<folder of the shader compiler>/bin/x64"
     cmake --build build/windows
     ctest --test-dir build/windows
     & "build/windows/Neon Shuto.exe"
 
-The build puts the game's files in `build/windows/data`, so the program runs from there. `cmake --build build/windows --target pack` makes the zip for players. The log is `%LOCALAPPDATA%\Neon Shuto\log.txt`. These commands were tested as a cross build on the Mac (without `-G Ninja`, with `-DCMAKE_SYSTEM_NAME=Windows`), not on Windows.
+The build puts the game's files in `build/windows/data`, so the program runs from there. `cmake --build build/windows --target pack` makes the zip for players. The log is `%LOCALAPPDATA%\Neon Shuto\log.txt`. `NS_DXC` must hold `dxcompiler.dll`, which goes into the zip; Python must be in `PATH`.
 
 Shaders:
 
@@ -46,12 +63,29 @@ Use `cs_6_5`, `vs_6_5` or `ps_6_5` as `game.txt` says. `-Zpr` is required: Metal
 
 ## Next steps
 
-1. **Start the present version on the PC.** It is the first run on real Windows. Fix what stops it; window, input and sound (`src/main_win.cpp`) are reused by the new renderer.
-2. **DirectX 12 renderer**: class `Renderer` (`src/renderer.h`) a second time, following `src/renderer.mm` pass by pass. Advice: write a thin layer with the same calls as Metal's encoders (set buffer, set texture, dispatch, draw) and carry `renderer.mm` over on top of it, instead of designing anew.
-3. Look at one pass after another (debug views exist, key B) and compare with `docs/reference/mac`.
-4. **Upscaling** in place of MetalFX: FSR from AMD's FidelityFX SDK, DLSS (licence is the owner's decision), or an own temporal upscaler. **HDR** through DXGI (`Q_HDR`, `FrameInput::headroom`).
-5. At launch: ray tracing tier 1.1 and shader model 6.5 present, then DirectX 12, otherwise the Direct3D 11 version.
-6. All settings (`src/settings.cpp`) must act; then test, independent review, measure frame times, pack, update `tools/windows/READ ME.txt`, `README.md` and the release (only with the owner's yes).
+1. Before a release with DLSS, the owner: approval of NVIDIA's marks, see "DLSS" below.
+2. FSR through AMD's SDK, once the owner has agreed to the download and licence. It takes what `deep` in `renderer_d3d12.cpp` takes. DLSS 5 (neural rendering) had no public SDK in December 2026.
+3. Run once with the debug layer, and on an AMD or Intel card.
+4. Build and look at the Mac version: `bake.h`, `settings.*`, `game.cpp` and `renderer.h` were changed behind `_WIN32` or `NS_PORTABLE`.
+5. `--pace`, `--soak`, `--near` and `--check` exist only on the Mac.
+6. A new release, with the owner's yes.
+
+## How it works
+
+- Shaders: the build writes `data/game.hlsl` from the Metal files. The game appends `windows.hlsl`, compiles with `dxcompiler.dll` for the chosen quality and keeps the results in `%LOCALAPPDATA%\Neon Shuto\shaders`. Changing a setting compiles in the background.
+- Options of the program for measuring are those of `tool()` in `main.mm`: `--shot`, `--bench`, `--bake`, `--size`, `--scale`, `--roam`, `--course`, `--hour`, `--t`, `--cam`, `--at`, `--debug`, `--ui`, `--set`, `--go`, `--title`, `--cloud`, `--scratch`, `--no-occlusion`, and `--basic`. `NS_TIMES=1` prints what the start spends its time on.
+- Reflex talks to the driver's `nvapi64.dll` directly; the declarations follow github.com/NVIDIA/nvapi. While it is on it also does the frame limit and replaces "just in time".
+- `NS_DEBUG=1` also makes Streamline say everything it does; `NS_NO_STREAMLINE=1` leaves it out.
+- Automatic 3D resolution starts at 100 % and gives way when a frame takes longer than the display's refresh, 120 a second at most.
+
+## DLSS
+
+- The game loads `nvidia/sl.interposer.dll` next to the program, only on an NVIDIA card and only if it carries NVIDIA's signature. If anything is missing, the game's own upscaler and Reflex do the work. `src/streamline.h` declares what is needed of the interface by hand; `tools/windows/streamline_check.cpp` is compiled with the build and fails if that differs from the kit.
+- DLSS stands in for `upscale`. It gets the colour in linear light, depth, `moved` (motion, with the camera's for the sky, pass `allMotion`) and the jitter. The setting also chooses the size drawn. Ultra performance takes exactly one size, hence `drawn`; a size DLSS does not take would fail without an error code, so `fits` asks first.
+- Frame generation owns the swap chain, so switching it makes a new one. It gets the picture without the interface (`plain`) and how much the interface covers (`mask`). It works only while driving, not in menus. HDR goes out as HDR10 instead of linear light then. Before pictures are freed or the window changes, `quiet` turns it off and waits.
+- The device and queue given to Streamline are its own objects (`maker`, `shows`). The queue points at the device without holding it: `maker` must live as long.
+- A frame limit counts displayed pictures: 60 with 2x means 30 drawn. "Controls to screen" is not shown with frame generation, because Windows counts the generated pictures too.
+- Licence (NVIDIA RTX SDKs License, 14 March 2024), the points that bind the owner: the files may go to players only as part of the game and must not come under an open source licence, so they stay out of this repository; NVIDIA has to be credited, and the use of its marks needs a sample sent for approval two weeks ahead; NVIDIA must be told before a commercial release. The kit gathers usage data (card, driver, name of the program); whether it sends it was not examined.
 
 ## How the translated shaders expect to be bound
 
@@ -79,7 +113,8 @@ A root signature with root descriptors for the buffers and two tables of 32 text
 
 ## Data
 
-- `assets/baked/world.nsl` is light baked on the Mac. The game accepts it only if the fingerprint of the mesh matches (`src/bake.h`). Whether a Windows build produces the identical mesh is unknown; check early. If not, the light is baked while playing, or a file is baked on Windows.
+- **The world is not quite the Mac's.** The code of roads, cars and physics is the same and the roads look the same in all six pictures, but the last digit of `sinf` and the like differs, which now and then flips a random choice, and trees, signs and street furniture after it stand elsewhere, together with what the car can hit there. So `assets/baked/world.nsl` does not fit, and Windows has its own light, `assets/windows/light.nsl`.
+- `src/math_win.cpp` replaces the system's maths functions, so that every Windows PC gets the same world whatever its processor or version. Changing it, or the world, means baking again (20 s): `"Neon Shuto.exe" --bake light.nsl`, then copy the file to `assets/windows`. If it does not fit, the game says "no baked light for this world" in the log and works out rougher light.
 - `assets/windows/art.zip` holds `art.bin`: signs, lettering, map picture and small surfaces, exported by the Mac version (`"Neon Shuto" --export art.bin`, format at `Renderer::exportArt` in `renderer.mm`). It has to be made again on a Mac if signs, fonts or the map picture change.
 - The full surfaces are the JPEGs in `assets/surfaces`. `renderer.mm` shows how they become `texA` and `texN`; Windows can decode them with WIC.
 
@@ -94,4 +129,4 @@ A root signature with root descriptors for the buffers and two tables of 32 text
 5. `--roam 2 --hour 12 --t 5`
 6. `--roam 3 --hour 17.3 --t 7`
 
-`tool()` in `src/main.mm` implements this. The Windows version needs the same options, also for `--bench`, to compare properly; two runs on one machine agree to about 58 dB. Never start the game with an unknown option such as `--help`: it opens the window.
+All six were compared by eye with the Windows version: colours, light, shadows, reflections and interface match; trees and signs differ as described under Data. Never start the game with an unknown option such as `--help`: it opens the window.

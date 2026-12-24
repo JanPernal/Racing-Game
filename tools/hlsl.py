@@ -23,8 +23,12 @@ def nxt(t, i, d=1):
     while 0 <= i < len(t) and blank(t[i]): i += d
     return i
 def close(t, i):  # index of the bracket that closes the one at i
-    o = t[i]; c = {'(': ')', '{': '}', '[': ']', '<': '>'}[o]; n = 0
+    o = t[i]; c = {'(': ')', '{': '}', '[': ']', '<': '>'}[o]; n = 0; was = []  # was: the depth at each open #if, because every branch of it starts from there
     for k in range(i, len(t)):
+        if t[k] == '#':
+            if t[k + 1].startswith('if'): was.append(n)
+            elif t[k + 1] in ('else', 'elif'): n = was[-1]
+            elif t[k + 1] == 'endif': was.pop()
         if t[k] == o: n += 1
         elif t[k] == c:
             n -= 1
@@ -177,6 +181,7 @@ def main(out, info):
     m = re.search(r'#define SCENE_PARAMS(.*?)\n#define SCENE [^\n]*\n', src, re.S); sceneParams = m[1].replace('\\\n', ' '); src = src.replace(m[0], '')
     gb = re.search(r'#define GB_PARAMS ([^\n]*)\n', src); src = src.replace(gb[0], '')
     src = re.sub(r'struct Scene \{.*?\n\};\n', '', src, count=1, flags=re.S); src = re.sub(r'#define (MUL|CELL_N|CELL_I)\([^\n]*\n', '', src)
+    src = src.replace('i.pos.w', '(1 / i.pos.w)') # in a pixel shader Metal gives 1/w here, DirectX w
     src = src.replace('SCENE_PARAMS', sceneParams.strip()).replace('GB_PARAMS', gb[1].strip())
     # samplers written inside functions move out
     def sam(m): name = m[1] if m[1] != 's' else 'sClouds'; SAMPLERS.append((name, m[2])); return ''

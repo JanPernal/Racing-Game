@@ -4,13 +4,13 @@ An open-world racing game set in Japan, with its own engine written from scratch
 
 ![Four places on the map: the neon city at night, a mountain village at sunset, the snowy pass and the lake road](docs/images/overview.jpg)
 
-## Play on Windows (first test version)
+## Play on Windows (test version)
 
 1. Download **Neon.Shuto.Windows.zip** from [Releases](https://github.com/JanPernal/Racing-Game/releases).
 2. Right-click it, choose **Extract All**, open the new folder and start **Neon Shuto.exe**.
 3. If Windows says "Windows protected your PC", choose **More info**, then **Run anyway**. The program is not signed.
 
-Needs 64-bit Windows 10 (1903 or newer) or 11 and about 2 GB of graphics memory. This version was built on a Mac and has **not been tested on Windows yet**. Its graphics are simpler: no ray tracing or wet reflections. If it stops, a window shows the reason; please send that text or `%LOCALAPPDATA%\Neon Shuto\log.txt`.
+Needs 64-bit Windows 10 (1903 or newer) or 11. With a graphics card that traces rays (NVIDIA RTX, AMD RX 6000 or Intel Arc and newer, 4 GB or more) the picture is the Mac's; other cards get a simpler one without ray tracing or wet reflections. Tested on an RTX 4070 SUPER only. If it stops, a window shows the reason; please send that text or `%LOCALAPPDATA%\Neon Shuto\log.txt`.
 
 ## Build and play on a Mac
 

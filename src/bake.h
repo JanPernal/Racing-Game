@@ -1,5 +1,5 @@
 // What the renderer works out about the finished world before the first frame: how high the ground and the roads are, a coarse copy of the land
-// for things far away, a fingerprint, and the file with baked light (Mac only). No Metal in here.
+// for things far away, a fingerprint, and the file with baked light. No Metal in here.
 #pragma once
 #include "scene.h"
 #include <atomic>
@@ -10,6 +10,7 @@
 #ifdef NS_PORTABLE
 #include <algorithm>
 #include <thread>
+struct simd_half4 { _Float16 x, y, z, w; _Float16 operator[](int i) const { return (&x)[i]; } }; inline simd_half4 simd_half(f4 v) { return {_Float16(v.x), _Float16(v.y), _Float16(v.z), _Float16(v.w)}; }
 template <class F> void parallel(size_t n, F f) { std::atomic<size_t> next{0}; std::vector<std::thread> t(std::clamp<size_t>(std::thread::hardware_concurrency(), 1, 16)); for (auto& k : t) k = std::thread([&] { for (size_t i; (i = next++) < n;) f(i); }); for (auto& k : t) k.join(); }
 #else
 #include <Foundation/Foundation.h>
@@ -66,14 +67,24 @@ inline uint64_t fold(const void* p, size_t n, uint64_t seed) { // any changed bi
   const size_t PIECE = 4 << 20, m = n / PIECE + 1; std::vector<uint64_t> part(m); parallel(m, [&](size_t k) { const uint8_t *b = (const uint8_t*)p + k * PIECE, *e = std::min(b + PIECE, (const uint8_t*)p + n); uint64_t h[4] = {k + 1, k + 2, k + 3, k + 4}; for (; b + 32 <= e; b += 32) { uint64_t w[4]; memcpy(w, b, 32); for (int q = 0; q < 4; q++) { h[q] = (h[q] ^ w[q]) * 0x9E3779B97F4A7C15ull; h[q] ^= h[q] >> 29; } } uint64_t t = 0; for (; b < e; b++) t = t * 257 + *b + 1; for (uint64_t q : h) t = (t ^ q) * 0xD6E8FEB86659FD93ull, t ^= t >> 32; part[k] = t; });
   for (uint64_t h : part) seed = (seed ^ h) * 0x9E3779B97F4A7C15ull, seed ^= seed >> 31; return seed ^ n; }
 
-#ifndef NS_PORTABLE
+#if !defined NS_PORTABLE || defined _WIN32
 // ---------------------------------------------------------------- the file with baked light
+#ifdef _WIN32
+extern "C" { // Windows' own compression, cabinet.dll; 5 is LZMS, the densest
+__declspec(dllimport) int __stdcall CreateCompressor(unsigned long, void*, void**); __declspec(dllimport) int __stdcall Compress(void*, const void*, size_t, void*, size_t, size_t*); __declspec(dllimport) int __stdcall CloseCompressor(void*);
+__declspec(dllimport) int __stdcall CreateDecompressor(unsigned long, void*, void**); __declspec(dllimport) int __stdcall Decompress(void*, const void*, size_t, void*, size_t, size_t*); __declspec(dllimport) int __stdcall CloseDecompressor(void*); }
+#endif
 // Header, table of blocks, then compressed pieces: the coarse grid, the map picture and one piece for each block that has fine probes.
 struct BakeFile {
   static constexpr uint32_t MAGIC = 0x314c534e, VERSION = 1; // VERSION: raise it whenever probes are placed, traced or stored differently
   static constexpr int BX = PROBE_X / PROBE_BLOCK, BZ = PROBE_Z / PROBE_BLOCK; static constexpr size_t PROBES = PROBE_BLOCK * PROBE_BLOCK * PROBE_Y, SIZE = 17; // probes in a block, bytes per probe
   struct Piece { uint64_t at; uint32_t bytes, whole; }; struct Header { uint32_t magic, version; uint64_t world; Piece coarse, map; uint32_t mapW, mapH; };
-  NSData* data = nil; Header head{}; const Piece* table = nullptr;
+#ifdef NS_PORTABLE
+  using Bytes = std::vector<uint8_t>;
+#else
+  using Bytes = NSData*;
+#endif
+  Bytes data; Header head{}; const Piece* table = nullptr;
   using half4 = simd_half4; // light is kept as four planes of these: red, green, blue, open sky
   static uint32_t rgb9(float r, float g, float b) { float m = std::max({r, g, b, 0.f}); if (m < 1e-6f) return 0; int e = std::max(-15, int(floorf(log2f(m))) + 1); float s = exp2f(float(9 - e)); if (int(m * s + .5f) > 511) { e++; s /= 2; } e = std::min(e, 16); auto q = [&](float v) { return uint32_t(clampf(v * s + .5f, 0, 511)); }; return q(r) | q(g) << 9 | q(b) << 18 | uint32_t(e + 15) << 27; }
   static void pack(const half4* in, uint8_t* out) { // one plane per byte: planes compress far better than probes
@@ -81,15 +92,25 @@ struct BakeFile {
   static f3 unrgb9(uint32_t e) { float s = exp2f(float(int(e >> 27) - 15 - 9)); return V3(float(e & 511), float(e >> 9 & 511), float(e >> 18 & 511)) * s; }
   static void unpack(const uint8_t* in, half4* out) {
     for (size_t k = 0; k < PROBES; k++) { uint32_t e = uint32_t(in[k]) | uint32_t(in[PROBES + k]) << 8 | uint32_t(in[2 * PROBES + k]) << 16 | uint32_t(in[3 * PROBES + k]) << 24; const f3 l = unrgb9(e); auto s8 = [&](size_t q) { return float(int8_t(in[q * PROBES + k])) / 127; }; for (size_t c = 0; c < 3; c++) out[c * PROBES + k] = simd_half(simd_make_float4(1, s8(4 + c * 3) * 2, s8(5 + c * 3) * 2, s8(6 + c * 3) * 2) * l[int(c)]); const float o = float(in[13 * PROBES + k]) / 255 * 1.25f; out[3 * PROBES + k] = simd_half(simd_make_float4(1, s8(14) * 2, s8(15) * 2, s8(16) * 2) * o); } }
+  bool has(int bx, int bz) const { return table && table[bz * BX + bx].bytes; }
+#ifdef NS_PORTABLE
+  static size_t length(const Bytes& b) { return b.size(); } static const void* start(const Bytes& b) { return b.data(); }
+  static Bytes squeeze(const void* p, size_t n) { void* h = nullptr; Bytes o(n + 65536); size_t k = 0; if (!CreateCompressor(5, nullptr, &h) || !Compress(h, p, n, o.data(), o.size(), &k)) k = 0; if (h) CloseCompressor(h); o.resize(k); return o; }
+  Bytes piece(const Piece& p) const { if (!p.bytes || p.at > data.size() || p.bytes > data.size() - p.at) return {}; static thread_local struct Undo { void* h = nullptr; ~Undo() { if (h) CloseDecompressor(h); } } u; void*& h = u.h; Bytes o(p.whole); size_t k = 0; if ((!h && !CreateDecompressor(5, nullptr, &h)) || !Decompress(h, data.data() + p.at, p.bytes, o.data(), o.size(), &k) || k != p.whole) return {}; return o; }
+  static std::unique_ptr<BakeFile> open(const std::string& path, uint64_t world) {
+    FILE* f = fopen(path.c_str(), "rb"); if (!f) return nullptr; auto o = std::make_unique<BakeFile>(); fseek(f, 0, SEEK_END); o->data.resize(size_t(std::max(0l, ftell(f)))); fseek(f, 0, SEEK_SET); const bool ok = fread(o->data.data(), 1, o->data.size(), f) == o->data.size(); fclose(f); if (!ok || o->data.size() < sizeof(Header) + size_t(BX) * BZ * sizeof(Piece)) return nullptr;
+    memcpy(&o->head, o->data.data(), sizeof(Header)); if (o->head.magic != MAGIC || o->head.version != VERSION || o->head.world != world) return nullptr; o->table = (const Piece*)(o->data.data() + sizeof(Header)); return o; }
+#else
+  static size_t length(NSData* b) { return b.length; } static const void* start(NSData* b) { return b.bytes; }
   static NSData* squeeze(const void* p, size_t n) { return [[NSData dataWithBytesNoCopy:(void*)p length:n freeWhenDone:NO] compressedDataUsingAlgorithm:NSDataCompressionAlgorithmLZFSE error:nil]; }
   NSData* piece(const Piece& p) const { if (!p.bytes || p.at + p.bytes > data.length) return nil; NSData* d = [[data subdataWithRange:NSMakeRange(p.at, p.bytes)] decompressedDataUsingAlgorithm:NSDataCompressionAlgorithmLZFSE error:nil]; return d.length == p.whole ? d : nil; }
-  bool has(int bx, int bz) const { return data && table[bz * BX + bx].bytes; }
   static std::unique_ptr<BakeFile> open(NSString* dir, uint64_t world) { // the file in this folder that belongs to this world, if there is one
     for (NSString* n in [NSFileManager.defaultManager contentsOfDirectoryAtPath:dir error:nil]) { if (![n.pathExtension isEqualToString:@"nsl"]) continue; auto f = std::make_unique<BakeFile>(); f->data = [NSData dataWithContentsOfFile:[dir stringByAppendingPathComponent:n] options:NSDataReadingMappedAlways error:nil]; const size_t least = sizeof(Header) + size_t(BX) * BZ * sizeof(Piece); if (f->data.length < least) continue; memcpy(&f->head, f->data.bytes, sizeof(Header)); if (f->head.magic != MAGIC || f->head.version != VERSION || f->head.world != world) continue; f->table = (const Piece*)((const uint8_t*)f->data.bytes + sizeof(Header)); return f; }
     return nullptr; }
+#endif
   // blocks: packed probes of every block, empty where there are none
   static bool write(const std::string& path, uint64_t world, const std::vector<half4>& coarse, const std::vector<uint8_t>& map, uint32_t mapW, uint32_t mapH, const std::vector<std::vector<uint8_t>>& blocks) {
-    Header h{MAGIC, VERSION, world, {}, {}, mapW, mapH}; std::vector<Piece> t(size_t(BX) * BZ); uint64_t at = sizeof(Header) + t.size() * sizeof(Piece); std::vector<NSData*> z(blocks.size()); parallel(blocks.size(), [&](size_t k) { if (!blocks[k].empty()) z[k] = squeeze(blocks[k].data(), blocks[k].size()); }); NSData *c = squeeze(coarse.data(), coarse.size() * sizeof(half4)), *m = squeeze(map.data(), map.size()); auto put = [&](NSData* d, size_t whole) { Piece p{at, uint32_t(d.length), uint32_t(whole)}; at += d.length; return p; };
-    h.coarse = put(c, coarse.size() * sizeof(half4)); h.map = put(m, map.size()); for (size_t k = 0; k < z.size(); k++) if (z[k]) t[k] = put(z[k], blocks[k].size()); FILE* f = fopen(path.c_str(), "wb"); if (!f) return false; auto w = [&](const void* p, size_t n) { return fwrite(p, 1, n, f) == n; }; bool ok = w(&h, sizeof h) && w(t.data(), t.size() * sizeof(Piece)) && w(c.bytes, c.length) && w(m.bytes, m.length); for (NSData* d : z) if (d) ok = ok && w(d.bytes, d.length); return !fclose(f) && ok; }
+    Header h{MAGIC, VERSION, world, {}, {}, mapW, mapH}; std::vector<Piece> t(size_t(BX) * BZ); uint64_t at = sizeof(Header) + t.size() * sizeof(Piece); std::vector<Bytes> z(blocks.size()); parallel(blocks.size(), [&](size_t k) { if (!blocks[k].empty()) z[k] = squeeze(blocks[k].data(), blocks[k].size()); }); Bytes c = squeeze(coarse.data(), coarse.size() * sizeof(half4)), m = squeeze(map.data(), map.size()); auto put = [&](const Bytes& d, size_t whole) { Piece p{at, uint32_t(length(d)), uint32_t(whole)}; at += length(d); return p; };
+    h.coarse = put(c, coarse.size() * sizeof(half4)); h.map = put(m, map.size()); for (size_t k = 0; k < z.size(); k++) if (length(z[k])) t[k] = put(z[k], blocks[k].size()); FILE* f = fopen(path.c_str(), "wb"); if (!f) return false; auto w = [&](const void* p, size_t n) { return fwrite(p, 1, n, f) == n; }; bool ok = w(&h, sizeof h) && w(t.data(), t.size() * sizeof(Piece)) && w(start(c), length(c)) && w(start(m), length(m)); for (auto& d : z) if (length(d)) ok = ok && w(start(d), length(d)); return !fclose(f) && ok; }
 };
 #endif
