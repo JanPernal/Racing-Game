@@ -13,6 +13,9 @@ uint32_t rgba(float r, float g, float b, float a) {
   auto q = [](float x) { return uint32_t(lrintf(clampf(x, 0, 1) * 255)); };
   return q(r) | q(g) << 8 | q(b) << 16 | q(a) << 24;
 }
+void lampPost(Mesh& M, const Xf& t, float reach, float h, f3 col, int lod) {
+  const int n = lod ? 4 : 10; M.set(M_METAL, 0, rgba(.16, .17, .18)); M.cyl(t.pt(0, 0, 0), t.pt(0, h - .6f, 0), .10f, .065f, n, false); if (!lod) M.cyl(t.pt(0, 0, 0), t.pt(0, .9f, 0), .15f, .13f, 10);
+  M.tube({t.pt(0, h - .6f, 0), t.pt(0, h - .15f, reach * .15f), t.pt(0, h + .05f, reach * .45f), t.pt(0, h + .1f, reach)}, .05f, lod ? 4 : 8); M.box(t, V3(0, h + .1f, reach + .35f), V3(.17f, .07f, .5f)); M.set(M_EMISSIVE, 110, rgba(col)); M.box(t, V3(0, h + .02f, reach + .35f), V3(.13f, .015f, .42f)); }
 Xf frameFrom(f3 o, f3 d) { Xf t; t.o = o; d.y = 0; t.z = norm(d); t.x = simd_cross(t.y, t.z); return t; }
 
 uint32_t Mesh::vert(f3 p, f3 n, f2 uv) { v.push_back({{p.x, p.y, p.z}, packNormal(n), uv, mat, col}); return uint32_t(v.size() - 1); }

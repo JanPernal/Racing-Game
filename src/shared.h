@@ -146,7 +146,7 @@ struct Frame {
   float nearZ;
   vector_float2 rainCentre;
   vector_float4 weather;          // x wetness of open ground, y haze density, z lightning, w cloud cover
-  vector_float4 look;             // x film grain, y bloom, z brightest value the display can show (1 = ordinary), w unused
+  vector_float4 look;             // x film grain, y bloom, z brightest value the display can show (1 = ordinary), w how much longer speed makes the motion blur towards the edges
   // Time of day. Lamps and the night sky are baked into the probes; daylight is worked out from where the sun stands.
   vector_float4 sun;              // direction to the sun, w: share of the daytime sky (0 at night)
   vector_float4 key;              // direction to the light that casts shadows, sun or moon, w: radius it appears to have, tangent

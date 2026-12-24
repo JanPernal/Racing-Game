@@ -17,11 +17,11 @@ enum SettingId {
   S_MIRROR,
   S_ROUGH,
   S_VOLUME, S_GRID, S_WATER, S_CAUSTICS, S_PARTICLES, S_PLIGHT, S_MARKS, S_BLOOM, S_DOF, S_LENS,
-  S_CAM, S_FOV, S_SMOOTH, S_SHAKE, S_MBLUR, S_GRAIN, S_SHARP, S_GRADE, S_REPLAY,
-  S_WEATHER, S_TIME, S_DAYLEN, S_PHYSICS, S_TRAFFIC, S_GUIDE,
+  S_CAM, S_FOV, S_SMOOTH, S_SHAKE, S_MBLUR, S_RUSHSHAKE, S_RUSHBLUR, S_RUSHVIEW, S_RUSHWIND, S_GRAIN, S_SHARP, S_GRADE, S_REPLAY,
+  S_WEATHER, S_TIME, S_DAYLEN, S_PHYSICS, S_TRAFFIC, S_GUIDE, S_ARROWS,
   S_BINDS, S_GEARBOX, S_ASSIST, S_ABS, S_STEER, S_CURVE, S_DEADL, S_DEADR, S_DEADT, S_RUMBLE, S_LOOKSPEED, S_INVERT, S_MOUSE,
   S_VMASTER, S_VENGINE, S_VFX, S_VAMBIENT, S_VMUSIC,
-  S_CAR, S_PAINT, S_TYRES, SETTINGS // the last three are chosen in the garage; S_BINDS only opens a list
+  S_CAR, S_PAINT, SETTINGS // the last two are chosen in the garage; S_BINDS only opens a list
 };
 struct Setting { SettingPage page; const char* key; const char* name; const char* help; std::vector<const char*> options; int value; };
 struct Settings {

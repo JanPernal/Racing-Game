@@ -990,15 +990,15 @@ def loungers(lod): # parasol with two loungers, table and cool box
         if lod == 0: [q.bx(x - .025, x + .025, -.05, .26, z - .03, z + .03, 'WOOD', T) for x in (-.26, .26) for z in (-.3, .95)]; q.bx(-.2, .2, .372, .39, .25, .85, 'SIDING', CLOTH[1 if s > 0 else 2], 6)
         m.add(q, (s * .85, 0, .1), -s * .06)
     m.bx(-.18, .18, .36, .40, .28, .62, 'WOOD', TEAK); [m.bx(x - .02, x + .02, -.05, .36, z - .02, z + .02, 'WOOD', TEAK) for x in (-.15, .15) for z in (.32, .58)] if lod == 0 else None; m.bx(1.42, 1.86, 0, .30, -.6, -.28, 'METAL', (.16, .32, .42)); m.bx(1.40, 1.88, .30, .38, -.62, -.26, 'METAL', (.76, .76, .73)); return m
-def volley(lod): # beach volleyball court net, posts, lines
+def volley(lod): # beach volleyball net and posts, let into the sand; Places::run draws the lines, since they follow the ground
     m = B(lod, 246)
-    for x in (-4.7, 4.7): m.cyl((x, -.6, 0), (x, 2.55, 0), .06, .06, 8 if lod == 0 else 4, 'METAL', (.24, .36, .42)); [m.tube([V(x, 2.5, 0), V(x * 1.28, 0, s)], .01, 3, 'METAL', DARK) for s in (-1.0, 1.0)]
+    for x in (-4.7, 4.7): m.cyl((x, -1.4, 0), (x, 2.55, 0), .06, .06, 8 if lod == 0 else 4, 'METAL', (.24, .36, .42)); [m.tube([V(x, 2.5, 0), V(x * 1.4, -.8, s * 1.32)], .01, 3, 'METAL', DARK) for s in (-1.0, 1.0)]
     [m.two([(-4.5, y, 0), (4.5, y, 0), (4.5, y + .07, 0), (-4.5, y + .07, 0)], 'SIDING', (.72, .56, .18), 6) for y in (1.46, 2.38)]
     if lod == 0:
         for k in range(1, 45): m.cyl((-4.5 + k * .2, 1.5, 0), (-4.5 + k * .2, 2.4, 0), .005, .005, 3, 'METAL', DARK, caps=False)
         for k in range(1, 5): m.cyl((-4.5, 1.5 + k * .18, 0), (4.5, 1.5 + k * .18, 0), .005, .005, 3, 'METAL', DARK, caps=False)
-        [m.tube([V(s * 4.7, y, 0), V(s * 4.5, y, 0)], .008, 3, 'METAL', DARK) for s in (-1, 1) for y in (1.5, 2.42)]; m.ball((2.1, .11, 1.6), .11, 'METAL', (.72, .68, .52), 0, 10, 7)
-    [m.bx(a, b, .0, .02, c, d, 'SIDING', (.20, .34, .46), 6, 'd') for a, b, c, d in ((-4, 4, 7.95, 8), (-4, 4, -8, -7.95), (-4, -3.95, -7.95, 7.95), (3.95, 4, -7.95, 7.95))]; return m
+        [m.tube([V(s * 4.7, y, 0), V(s * 4.5, y, 0)], .008, 3, 'METAL', DARK) for s in (-1, 1) for y in (1.5, 2.42)]
+    return m
 def fishrack(lod): # squid and fish drying on lines
     m = B(lod, 249)
     for x in (-2.2, 2.2): [m.cyl((x, 0, s * .75), (x, 1.95, -s * .08), .045, .04, 6 if lod == 0 else 3, 'WOOD', OLD) for s in (-1, 1)]
@@ -1052,10 +1052,9 @@ def sharktower(lod): # look-out: high chair hut on four raked legs with ladder a
     t = V(0, h + 3.1, 0); e = [V(x, h + 2.25, z) for x, z in ((-1.5, 1.5), (1.5, 1.5), (1.5, -1.5), (-1.5, -1.5))]; [m.poly([e[i], e[(i + 1) % 4], t], 'SIDING', (.42, .44, .42), 4) for i in range(4)]; m.poly([p - V(0, .03, 0) for p in e[::-1]], 'WOOD', PALE)
     [m.cyl((x, 0, -2.4), (x, h + .8, -1.25), .04, .04, k, 'WOOD', PALE) for x in (-.3, .3)]; [m.cyl((-.3, .3 + i * .33, -2.33 + i * .079), (.3, .3 + i * .33, -2.33 + i * .079), .022, .022, 4, 'WOOD', PALE, caps=False) for i in range(12 if lod == 0 else 0)]
     m.cyl((0, h + 3.0, 0), (0, h + 4.9, 0), .03, .02, 5 if lod == 0 else 3, 'METAL', STEEL); q = B(lod, 5); flag(q, 1.0, .65, [(.60, .12, .07), (.66, .54, .16)]); m.add(q, (0, h + 4.15, 0), -.5); m.cyl((.7, h + 1.0, 1.2), (.7, h + 1.1, 1.75), .06, .22, 8 if lod == 0 else 4, 'METAL', W); return m
-def flags(lod): # five poles bent by the wind, with torn banners
+def flags(lod, i): # one pole bent by the wind, with a torn banner; five kinds of them stand in a row
     m = B(lod, 273); C = [(.17, .30, .40), (.72, .71, .66), (.56, .20, .11), (.72, .71, .66), (.60, .48, .20)]
-    for i in range(5):
-        x = -8 + i * 4; h = 6.0 + .35 * math.sin(i * 2.3); b = .55 + .18 * math.sin(i * 1.7); n = 5 if lod == 0 else 2; P = [V(x + b * (t / n) ** 2, h * t / n, 0) for t in range(n + 1)]; P[0].y = -.4; m.tube(P, .045, 6 if lod == 0 else 3, 'METAL', (.72, .73, .71)); q = B(lod, 5); c = C[i]; flag(q, .85, 3.0, [c] if lod else [c, c, c], .12, 5); m.add(q, (x + b * .62, h * .46, .05), -.15 + .06 * i)
+    x = 0; h = 6.0 + .35 * math.sin(i * 2.3); b = .55 + .18 * math.sin(i * 1.7); n = 5 if lod == 0 else 2; P = [V(x + b * (t / n) ** 2, h * t / n, 0) for t in range(n + 1)]; P[0].y = -.4; m.tube(P, .045, 6 if lod == 0 else 3, 'METAL', (.72, .73, .71)); q = B(lod, 5); c = C[i]; flag(q, .85, 3.0, [c] if lod else [c, c, c], .12, 5); m.add(q, (x + b * .62, h * .46, .05), -.15 + .06 * i)
     return m
 def ferry(lod): # 45 m car ferry: bow visor, two passenger decks, bridge forward, funnel aft
     m = B(lod, 281); W = (.82, .83, .81); G = (.10, .30, .36); n = {0: 26, 1: 12, 2: 7}[lod]; boat(m, 45, 11, 2.2, 3.6, 1.6, n, col=W, bot=(.26, .08, .05), band=G, deck=(.22, .30, .28), stern=.92, rake=2.6, bul=.9, inner=W, full=3.4); d = 2.7
@@ -1178,7 +1177,7 @@ model('corowboat', rowboat, 'prop', .75, 2.4, .7, lods=2, far=(40, 500), centre=
 model('coboardrack', boardrack, 'prop', 3.2, 2.0, 2.5, lods=2, far=(50, 500), centre=True, tags='beach', boxes=[(-1.5, -.1, 1.6, .5, 0, 2.2), (1.7, 0, .7, 1.6, 0, 1.2)])
 model('cobuoy', buoy, 'prop', 1.2, 1.2, 4.3, lods=2, far=(60, 1500), centre=True, tags='water', boxes=[(0, 0, 1.1, 1.1, -.7, 3)], lights=[(0, 3.5, 0, 9, 1.2, .6, 12, .2)])
 model('cobeachset', loungers, 'prop', 1.9, 1.5, 2.4, lods=2, far=(50, 450), centre=True, tags='beach', boxes=[(0, .1, 1.2, 1.1, 0, .6)], breaks=6)
-model('covolley', volley, 'prop', 6.1, 8, 2.6, lods=2, far=(80, 500), centre=True, tags='beach', boxes=[(-4.7, 0, .1, .1, 0, 2.5), (4.7, 0, .1, .1, 0, 2.5)])
+model('covolley', volley, 'prop', 6.7, 1.4, 2.6, lods=2, far=(80, 500), centre=True, tags='beach', boxes=[(-4.7, 0, .1, .1, 0, 2.5), (4.7, 0, .1, .1, 0, 2.5)])
 model('cofishrack', fishrack, 'prop', 2.5, .8, 2, lods=2, far=(45, 450), centre=True, tags='harbour,village', boxes=[(0, 0, 2.4, .6, 0, 1.9)], breaks=7)
 model('copots', pots, 'prop', 2.1, .6, 1.4, lods=2, far=(40, 400), centre=True, tags='harbour', boxes=[(-.1, 0, 1.5, .4, 0, 1.2)], breaks=5)
 model('conets', heap, 'prop', 2.8, 1.6, 1.0, lods=2, far=(45, 450), centre=True, tags='harbour', boxes=[(.1, .1, 1.8, 1.1, 0, .7)])
@@ -1187,7 +1186,7 @@ model('coseastairs', seastairs, 'prop', 3, 3.0, .95, lods=2, far=(70, 800), cent
 model('coshower', shower, 'prop', 1.1, 1.1, 2.4, lods=2, far=(40, 350), centre=True, tags='beach', boxes=[(0, 0, .2, .2, 0, 2.4)])
 model('covendhut', vendhut, 'prop', 2.3, 1.15, 2.75, lods=2, far=(60, 700), centre=True, tags='beach,village,harbour', boxes=[(0, -.2, 2.1, .65, -.5, 2.7)], lights=[(-.75, 1.5, .8, 10, 11, 12, 8, .5)])
 model('cosharktower', sharktower, 'prop', 1.6, 2.4, 9.1, lods=2, far=(80, 1200), centre=True, tags='beach', boxes=[(x, z, .15, .15, 0, 4.2) for x in (-1.3, 1.3) for z in (-1.3, 1.3)])
-model('coflags', flags, 'prop', 9.5, .6, 6.4, lods=2, far=(110, 900), centre=True, tags='beach,harbour', boxes=[(-8 + i * 4, 0, .1, .1, 0, 5) for i in range(5)], breaks=9)
+for i in range(5): model('coflag%d' % i, lambda l, i=i: flags(l, i), 'prop', 1.5, .6, 6.4, lods=2, far=(110, 900), centre=True, tags='beach,harbour', boxes=[(0, 0, .1, .1, 0, 5)], breaks=4)
 model('coferry', ferry, 'landmark', 6.2, 25.1, 16.2, far=(160, 800, 6000), centre=True, tags='harbour,water,boat,big', boxes=[(0, -1, 5.5, 21.5, -2.2, 5.6), (0, -3, 5.1, 13.8, 5, 8.4), (0, 7.3, 4.6, 2.9, 8, 11)], lights=[(5.8, 4.8, 0, 14, 10, 6, 16, .4), (-5.8, 4.8, 0, 14, 10, 6, 16, .4), (0, 5.0, -21.6, 14, 14, 14, 16, .6)])
 model('cocontainership', container, 'landmark', 13.4, 87, 41.5, far=(420, 1600, 12000), centre=True, tags='water,far,big', boxes=[(0, 0, 13, 78, -7, 20), (0, -41, 13, 6, 0, 32)], lights=[(0, 27, -31, 30, 32, 34, 40, 1)])
 model('cogantry', gantry, 'landmark', 11.2, 44, 46, far=(260, 1100, 8000), centre=True, tags='harbour,big', boxes=[(x, z, 3.2, .8, 0, 1.75) for x in (-8, 8) for z in (-8, 8)] + [(x, 0, .7, 8.8, 10, 31) for x in (-8, 8)], lights=[(0, 29, 9, 60, 50, 34, 45, 1), (0, 29, -9, 60, 50, 34, 45, 1), (0, 32, 26, 60, 50, 34, 45, 1)])

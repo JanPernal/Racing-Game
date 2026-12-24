@@ -208,6 +208,7 @@ def solve(roads, H0, b16, log=print, quick=False):
             y = np.maximum(y, fl); y[lock] = y0[lock]
     eqi = eqj = np.zeros(0, int); run(500, None)
     U, L_, G, ei, ej = [], [], [], [], []; nlevel = nover = 0; level = []; over = np.zeros(M, bool); under = np.zeros(M, bool)
+    wide = P[dual]
     groups.sort(key=lambda t: (roads[t[0]].kind == 'ramp') + (roads[t[1]].kind == 'ramp')); chosen = {}
     def eff(r, n): h = host_of[n]; h = h[h >= 0]; return int(np.bincount(h).argmax()) if len(h) * 2 >= len(n) else r
     for r, q, gi, gj, x in groups:
@@ -215,6 +216,7 @@ def solve(roads, H0, b16, log=print, quick=False):
         ra, qa = eff(r, gi), eff(q, gj); c = P[gi].mean(0); known = min(((np.hypot(*(p - c)), u_ == (ra == a_)) for a_, b_, p, u_ in chosen.get((min(ra, qa), max(ra, qa)), [])), default=None)
         if ra == qa: near = np.hypot(*(P[gi] - P[gj]).T) < HWK[K[gi]] + HWK[K[gj]] - .5; ei.append(gi[near]); ej.append(gj[near]); continue
         if 'river' in rk: up = ka != 'river' if abs(d) < 14 or (ka == 'river') == (d < 0) else d > 0; gap = 3.4 if (up and kb == 'river') or (not up and ka == 'river') else 9.
+        elif x and 'rail' in rk and rk & {'main', 'small'} and zc != CITY and np.hypot(*(wide - c).T).min() < 70: up = kb == 'rail'; gap = 7.4; log('road over the railway beside a motorway', A.name, B.name, c.round())   # no room there to come down to the track
         elif x and 'rail' in rk and rk & {'main', 'small'} and zc != CITY: ei.append(gi); ej.append(gj); nlevel += 1; level.append((r, q, P[gi].mean(0))); continue
         elif not x and (abs(d) < 3.6 and not (rk & {'autobahn', 'highway'} and rk & {'main', 'small', 'ring', 'rail'}) or rk <= {'main', 'small', 'ring'}): 
             near = np.hypot(*(P[gi] - P[gj]).T) < HWK[K[gi]] + HWK[K[gj]] - .5; ei.append(gi[near]); ej.append(gj[near]); continue

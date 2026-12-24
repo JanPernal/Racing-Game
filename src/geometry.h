@@ -34,6 +34,7 @@ struct Xf {
   Xf at(float a, float b, float c) const { Xf r = *this; r.o = pt(a, b, c); return r; }
   Xf rotY(float a) const { Xf r = *this; float c = cosf(a), s = sinf(a); r.x = x * c - z * s; r.z = x * s + z * c; return r; }
 };
+struct Mesh; void lampPost(Mesh& m, const Xf& t, float reach, float h, f3 col, int lod); // a street lamp that leans over the road along z
 Xf frameFrom(f3 o, f3 dirZ);   // z axis = dirZ projected on the ground
 
 struct Mesh {

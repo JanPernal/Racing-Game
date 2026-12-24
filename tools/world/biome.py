@@ -40,3 +40,5 @@ def region(x, z):                                 # how dense local streets are
     i, j = int((x + 3584) // 16), int((z + 3584) // 16)
     if not (0 <= i < 448 and 0 <= j < 448) or z > 3060 or z < -2820: return None
     return {CITY: (92, 70), MODERN: (84, 60), SUBURB: (104, 70), COAST: (118, 60)}.get(int(_g[j, i]))
+def open_(x, z):                                  # where a street may run on beyond the built-up area: dry land that is not high mountains
+    region(0, 0); i, j = int((x + 3584) // 16), int((z + 3584) // 16); return 0 <= i < 448 and 0 <= j < 448 and -2820 <= z <= 3060 and int(_g[j, i]) not in (SEA, ALPS)

@@ -51,8 +51,12 @@ Settings::Settings() {
     {PAGE_CAMERA, "camera", "Camera", "Also on the C key while driving", {"CHASE NEAR", "CHASE", "CHASE FAR", "BONNET", "BUMPER", "HELICOPTER", "COCKPIT"}, 0},
     {PAGE_CAMERA, "field_of_view", "Field of view", "Wider feels faster and shows more", {"60", "65", "70", "75", "80", "85", "90", "95", "100"}, 2},
     {PAGE_CAMERA, "camera_smooth", "Camera movement", "How gently the camera follows the car", {"TIGHT", "NORMAL", "SMOOTH", "VERY SMOOTH"}, 1},
-    {PAGE_CAMERA, "camera_shake", "Camera shake", "Vibration at speed and on impact", {"OFF", "LOW", "NORMAL"}, 1},
+    {PAGE_CAMERA, "camera_shake", "Camera shake", "Jolts on impact", {"OFF", "LOW", "NORMAL"}, 1},
     {PAGE_CAMERA, "motion_blur", "Motion blur", "Blur along the direction of movement", {"OFF", "LOW", "MEDIUM", "HIGH"}, 2},
+    {PAGE_CAMERA, "speed_shake", "Speed: shake", "The road shakes the view, harder the faster you drive", {"OFF", "LOW", "NORMAL", "STRONG"}, 2},
+    {PAGE_CAMERA, "speed_blur", "Speed: blur", "The surroundings streak towards the edges of the picture. Needs motion blur", {"OFF", "LOW", "NORMAL", "STRONG"}, 2},
+    {PAGE_CAMERA, "speed_view", "Speed: view", "The view widens and the camera sinks towards the road", {"OFF", "LOW", "NORMAL", "STRONG"}, 2},
+    {PAGE_CAMERA, "speed_wind", "Speed: wind", "Louder wind and road noise", {"OFF", "LOW", "NORMAL", "STRONG"}, 2},
     {PAGE_CAMERA, "film_grain", "Film grain", "Fine noise like photographic film", {"OFF", "LOW", "MEDIUM", "HIGH"}, 1},
     {PAGE_CAMERA, "sharpening", "Sharpening", "Extra crispness after scaling", {"OFF", "LOW", "MEDIUM", "HIGH"}, 2},
     {PAGE_CAMERA, "colour_style", "Colour style", "Cinematic follows the light: warm and teal at sunset, blue under the moon", {"NEUTRAL", "CINEMATIC", "VIVID"}, 1},
@@ -64,6 +68,7 @@ Settings::Settings() {
     {PAGE_WORLD, "physics", "Physics rate", "Simulation steps per second for every car", {"480 Hz", "960 Hz"}, 0},
     {PAGE_WORLD, "traffic", "Traffic", "Everyday cars on the roads. Applies the next time you start", {"OFF", "LIGHT", "NORMAL"}, 2},
     {PAGE_WORLD, "guidance", "Route guidance", "Line on the small map and turn directions to your destination", ONOFF, 1},
+    {PAGE_WORLD, "road_arrows", "Arrows on the road", "Green: you can accelerate. Yellow: hold your speed. Red: brake", {"OFF", "ON A ROUTE", "ALWAYS"}, 2},
 
     {PAGE_CONTROLS, "bindings", "Buttons and keys", "Choose what every key, mouse button and controller button does", {"CHANGE"}, 0},
     {PAGE_CONTROLS, "gearbox", "Gearbox", "Manual: you change gear, down through neutral into reverse. The clutch works by itself", {"AUTOMATIC", "MANUAL"}, 0},
@@ -80,7 +85,7 @@ Settings::Settings() {
     {PAGE_CONTROLS, "mouse_sensitivity", "Mouse sensitivity", "Only matters when steering or looking is bound to the mouse or touchpad", {"50 %", "75 %", "100 %", "150 %", "200 %"}, 2},
 
     {PAGE_SOUND, "volume", "Master volume", "", VOL, 9}, {PAGE_SOUND, "volume_engine", "Engines", "", VOL, 10}, {PAGE_SOUND, "volume_effects", "Tyres, wind and impacts", "", VOL, 10}, {PAGE_SOUND, "volume_ambience", "Rain and surroundings", "", VOL, 10}, {PAGE_SOUND, "volume_music", "Music", "Grows with speed and with the race", VOL, 6},
-    {PAGES, "car", "Car", "", {"0", "1", "2", "3", "4"}, 0}, {PAGES, "paint", "Paint", "", {"0", "1", "2", "3", "4", "5", "6", "7"}, 0}, {PAGES, "tyres", "Tyres", "", {"0", "1"}, 0}};
+    {PAGES, "car", "Car", "", {"0", "1", "2", "3", "4"}, 0}, {PAGES, "paint", "Paint", "", {"0", "1", "2", "3", "4", "5", "6", "7"}, 0}};
 }
 static const SettingId IN_PRESET[] = {S_TEX, S_ANISO, S_DETAIL, S_SHADOW, S_AO, S_REFL, S_ROUGH, S_VOLUME, S_GRID, S_WATER, S_CAUSTICS, S_PARTICLES, S_PLIGHT,
   S_MIRROR};

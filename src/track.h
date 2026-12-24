@@ -37,6 +37,7 @@ struct Terrain {
   static constexpr float C = 4; static constexpr int W = int((LAND_X1 - LAND_X0) / C) + 1, H = int((LAND_Z1 - LAND_Z0) / C) + 1, TILE = 16;
   std::vector<float> h, edge; std::vector<uint8_t> step;  // step: grid spacing used to draw each tile, 0 = nothing to draw
   std::vector<uint8_t> zone; static constexpr int ZW = 449; Biome biome(float x, float z) const { int i = std::clamp(int((x - LAND_X0) / 16 + .5f), 0, ZW - 1), j = std::clamp(int((z - LAND_Z0) / 16 + .5f), 0, ZW - 1); return Biome(zone[size_t(j * ZW + i)]); }
+  bool lakeSheet(int i, int j) const { bool w = false; for (int a = -1; a <= 3; a++) for (int b = -1; b <= 3; b++) w |= zone[size_t(std::clamp(j + b, 0, ZW - 1) * ZW + std::clamp(i + a, 0, ZW - 1))] == B_LAKE; return w; } // whether the lake is drawn in the 32 m square that starts at this point of the zone grid
   float at(float x, float z, f3* n = nullptr) const;
   float roadEdge(float x, float z) const;           // metres to the edge of the nearest road above ground, up to about 80; quick lookup for placing things
   float& v(int x, int z) { return h[size_t(z) * W + size_t(x)]; } float v(int x, int z) const { return h[size_t(z) * W + size_t(x)]; }

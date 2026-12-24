@@ -3,7 +3,7 @@
 #include <atomic>
 #include <cstring>
 // What gives way when a car hits it hard enough, and what flies off. SOLID never does.
-enum Stuff : uint8_t { SOLID, STEEL, MASONRY, WOODY, CABINET, ARM }; // ARM: the barrier of a level crossing
+enum Stuff : uint8_t { SOLID, STEEL, MASONRY, WOODY, CABINET, ARM, POLE }; // ARM: the barrier of a level crossing; POLE: a street lamp, which shears off at its foot and falls over
 struct Gate { f3 p, in; bool closed; }; // one barrier: where it stands and which way the lane it closes runs
 struct Collider { f2 c, ax, h; float y0, y1, bounce; float strength = 0; uint8_t stuff = SOLID; bool gone = false; int prop = -1; };  // vertical prism: centre, unit x axis, half extents (xz), y range
 // Every tree comes down if hit hard enough, the thicker its trunk the harder: from about 18 km/h for a sapling to 50 km/h for an old giant. trunk: half width of each kind at full size; foot: where it meets the ground, along the model's x.
@@ -18,14 +18,14 @@ struct Break { int index, prop; bool rail; uint8_t stuff; f3 p, v, n; float spee
 struct Piece { f3 p{0,0,0}, v{0,0,0}, w{0,0,0}; simd_quatf q = simd_quaternion(0.f, V3(0,1,0)); f3 half{.1f,.1f,.1f}; float life = 5, scale = 1; int model = 0; f3 color{1,1,1}; bool tree = false, rest = false; float lean = 0, fall = 0, yaw = 0; f3 axis{1,0,0}; float drop = 0; uint32_t id = 0; };  // drop: how far the origin of its picture lies below p
 struct Controls { float steer = 0, throttle = 0, brake = 0; bool handbrake = false, nitro = false; };
 struct Wheel { float gy = 1e9f; /* the ground it last stood on */ f3 local; float omega = 0, angle = 0, steer = 0, comp = 0, load = 0, slip = 0, slipAngle = 0, lag = 0; bool contact = false, road = true; f3 cp{0,0,0}; };
-struct CarSpec { float mass = 1420, power = 1, grip = 1.16f, steerLock = 0.62f; f3 half = {0.92f, 0.62f, 2.24f}; float wbF = 1.33f, wbR = 1.32f, track = .79f, driveF = .32f, drift = 0; }; // axle positions ahead of and behind the centre, half track, front share of the engine torque; drift 1: hard tyres at the back, more lock, assists that let it slide
+struct CarSpec { float mass = 1420, power = 1, grip = 1.16f, steerLock = 0.62f; f3 half = {0.92f, 0.62f, 2.24f}; float wbF = 1.33f, wbR = 1.32f, track = .79f, driveF = .32f, brake = 1.11f, drag = .53f; }; // axle positions ahead of and behind the centre, half track, front share of the engine torque; brake: how much more the tyres hold under braking than otherwise; drag: air resistance, N per (m/s)²
 // The cars to choose from. `model` is the body shape, `revs` scales the engine note to that engine's own range.
 struct CarType { const char* name; const char* about; int model, engine; float revs; CarSpec spec; };
-constexpr int CAR_TYPES = 5, CAR_MODELS = 4, KEI_MODEL = 4; extern const CarType CARS[CAR_TYPES]; void driftKit(CarSpec& s); // drift tyres, from the garage
+constexpr int CAR_TYPES = 5, CAR_MODELS = 4, KEI_MODEL = 4; extern const CarType CARS[CAR_TYPES];
 struct Car {
   CarSpec spec; f3 p{0,0,0}, v{0,0,0}, w{0,0,0}; simd_quatf q = simd_quaternion(0.f, V3(0,1,0));
   Wheel wh[4]; Controls in; float steer = 0, rpm = 1000, shiftT = 0, engineLoad = 0; int gear = 1; int assist = 1; bool reversing = false, braking = false; // assist 0: simulation, 1: sport, 2: full
-  bool abs = true, manual = false; int shift = 0; float clutch = 1, slideT = 0, slideA = 0, slideV = 0, tow = 0, towWant = 0, nitro = 1, boost = 0, nitroT = 0; int towLook = 0; bool nitroDry = false; // manual: gear -1 is reverse, 0 neutral; shift: change asked for; clutch 1: closed; tow: slipstream 0 to 1; nitro: what is left in the bottle; boost: how much of it is flowing; slideA, slideV: angle of the car to its path and how fast that grows
+  bool abs = true, manual = false; int shift = 0; bool computer = false; float clutch = 1, gas = 0, slideT = 0, slideA = 0, slideV = 0, tow = 0, towWant = 0, nitro = 1, boost = 0, nitroT = 0; int towLook = 0; bool nitroDry = false; // manual: gear -1 is reverse, 0 neutral; shift: change asked for; clutch 1: closed; tow: slipstream 0 to 1; nitro: what is left in the bottle; boost: how much of it is flowing; gas: how much of the push asked for has arrived; slideT: seconds in which a slide on the handbrake is still being caught, slideA, slideV: angle of the car to its path and how fast that grows; computer: driven by aiDrive
   float axleAngle = 0, slipRange = .15f; // direction of travel at the front axle, and the slip angle that full lock asks for
   float impact = 0; float pushFrom = -9, pushLast = -9; f3 impactP{0,0,0}, impactN{0,1,0}; float scrape = 0; int hint = -1, road = -1; bool parked = false;
   int body = 0, model = 0;               // 0 sports car of shape `model`, 1 kei car, 2 + n: scene prop n
@@ -46,9 +46,9 @@ struct World {
   float now = 0; std::vector<Halt> halts; std::vector<std::vector<int>> haltsOf; std::vector<Gate> gates; // now: the clock of the traffic lights; gates: the barriers of the level crossings
   void leave(Car& c, int e); void spawn(Car& c, int road, float s, uint32_t seed);
   const Net* net = nullptr; const Track* track = nullptr; std::vector<Collider> cols; std::vector<Rail> rails; std::vector<Car> cars; std::vector<Cone> cones; std::vector<Break> breaks; std::vector<Piece> pieces; std::vector<std::pair<int, float>> broken; float clock = 0; // broken: what is missing (rails counted after the colliders) and since when; track: the route the AI is racing on
-  struct RoadRail { int rail, road, seg; float u0, u1; int side; }; std::vector<RoadRail> addRoadRails(); void buildGrid(); void step(float dt); void draught(Car& c); void aiDrive(int i, float dt); void drive(Car& c, float dt);
+  struct RoadRail { int rail, road, seg; float u0, u1; int side; float out0, out1; }; std::vector<RoadRail> addRoadRails(); void buildGrid(); void step(float dt); void draught(Car& c); void aiDrive(int i, float dt); void drive(Car& c, float dt);
   void stepCar(Car& c, float dt); void collideStatic(Car& c); void collideCars(Car& a, Car& b); void stepCone(Cone& k, float dt);
-  void collideGround(Car& c); bool smash(Car& c, int index, bool rail, f3 at, f3 n); void stepPieces(float dt); void mend(f3 far, float range, std::vector<int>* shown); void contact(Car& a, Car* b, f3 cp, f3 n, float depth, float bounce);
+  void collideGround(Car& c); bool smash(Car& c, int index, bool rail, f3 at, f3 n); void stepPieces(float dt); static constexpr float MEND = 600; void mend(f3 far, float range, std::vector<int>* shown, f3 look = V3(0, 0, 0)); /* MEND: seconds until it is rebuilt */ void contact(Car& a, Car* b, f3 cp, f3 n, float depth, float bounce);
   static constexpr float STEP = 1.0f / 480; float stepT = STEP, acc = 0, wetness = 1; void advance(float dt); void setRate(int hz) { stepT = 1.0f / float(hz); } // wetness 0 to 1: a dry road grips better
   template <class F> void nearby(float x, float z, F&& f) const { int k = cellOf(x, z); if (k >= 0) for (int i : grid[size_t(k)]) if (!cols[size_t(i)].gone) f(cols[size_t(i)]); }
   template <class F> void nearRails(float x, float z, F&& f) const { int k = cellOf(x, z); if (k >= 0) for (int i : railGrid[size_t(k)]) if (!rails[size_t(i)].gone) f(rails[size_t(i)]); }

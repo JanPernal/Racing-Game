@@ -18,7 +18,11 @@ The title screen offers Shuto Circuit (3 laps), Bayshore Expressway (1 lap), fre
 ## Layout
 
 - `src/geometry`, `track`, `physics`, `synth`, `settings`, `controls`, `nav`: portable simulation (480 or 960 Hz), engine and effect sounds, settings table, keys and controllers, route finding.
-- Driving in `physics.cpp`: ABS in every assist level (setting), clutch open while the handbrake is pulled so the revs follow the throttle, manual gearbox (gear 0 neutral, -1 reverse), nitro (`Car::nitro`), slipstream (`World::draught`), drift tyres (`driftKit`).
+- Driving in `physics.cpp`: ABS in every assist level (setting), clutch open while the handbrake is pulled so the revs follow the throttle, manual gearbox (gear 0 neutral, -1 reverse), nitro (`Car::nitro`), slipstream (`World::draught`).
+- The handbrake drags the rear tyres instead of locking them, and in that slide the wheel sets how far the tail hangs out: the block `if (hb && nc >= 3 ...)` in `stepCar`, milder in SIMULATION. `physics_test` steers such slides with every car. For four seconds after it (`slideT`) the steering help also works against the growth of the angle; without that, holding opposite lock spun the car the other way.
+- Computer drivers never break guard rails (`World::smash`) and slow down when they run wide (`aiDrive`).
+- Arrows on the road: `nav.cpp` `ahead()` plans the speed for the bends, closed crossings and slower cars ahead from the car's real brakes; `life.cpp` draws them. They know nothing of red traffic lights. Setting `road_arrows`.
+- Sense of speed: settings `speed_shake`, `speed_blur`, `speed_view`, `speed_wind`.
 - `CARS` in `physics.cpp`: every car's name, body, engine note, weight, wheelbase and drive split. Bodies: `bodySdf` in `models.cpp`, look: `otherBody` in `1_common.metal`.
 - `src/track.cpp`: loads the map file (roads, land, regions) and works out rails, road ends and the ground under a wheel.
 - `src/world.cpp` (land, roads, bridges, water, rail lines), `src/places.cpp` (buildings, plants, furniture, landmarks), both on `builder.h`; `src/life.cpp` (traffic, trains, level crossings, turbines); `models.cpp`, `atlas.mm`: cars, signs. `scene.cpp` loads models,
@@ -56,6 +60,8 @@ Dynamic resolution reacts to missed refreshes, not GPU timestamps. Timestamps in
 - `height.solve` keeps roads apart in height, within a grade and within a crest radius for their speed. The `far` rules hold the same limits over 24, 72 and 216 m; without them it never converges and cars take off over motorway bridges.
 - `height.erode` cuts gullies into the high mountains; it leaves 45 m around every road alone.
 - `height.PADS`: flat ground for the airport and the port. Roads that end there have no end wall (`Net::onPad`).
+- `net.connect` leads blind side streets on: in a bend into another blind one, or square into a road nearby, never tighter than 15 m, steeper than the land allows or close to a motorway. Of 311 blind ends 30 are left: viewpoints and map edges (`[dead]` in `roads.txt`, Shuto Boulevard, Wind Farm Road) and streets shut in by a motorway, water or a slope.
+- The Coast Line merges into the Loop Line at ground level under the West Kaigan Highway (`net.build`); its far end has buffer stops (`railway()` in `world.cpp`). A road that crosses a railway right beside a motorway goes over both.
 - Regions: neon city (neon signs in about a third of it), modern houses, suburbs, coast, nature, traditional, hills, high mountains, lake. `Game::daylight` grades each one.
 - Edges: sea in the west, mountains elsewhere, continued 5.6 km beyond the map.
 
@@ -75,7 +81,7 @@ Dynamic resolution reacts to missed refreshes, not GPU timestamps. Timestamps in
 
 - `Game::daylight` puts the sun and moon where they stand over Tokyo in late October; `Frame.key` is whichever lights the scene. The daytime sky is a small lookup table (`skyLut`). Daylight probes are baked once as sky visibility and scaled by the sky, so the clock can run freely.
 - Grading follows the light (`Frame.grade`), setting "Colour style". Lamps switch on by dusk (`lampOn`).
-- What can break has a `Stuff` and a `strength` (closing speed in m/s). Bridge and tunnel walls, buildings and poles are SOLID; every tree breaks, thicker trunks needing more speed (`TREES` in `physics.h`, about 15 to 50 km/h). `World::mend` puts things back once they are out of sight.
+- What can break has a `Stuff` and a `strength` (closing speed in m/s). Bridge and tunnel walls, buildings and poles are SOLID; every tree breaks, thicker trunks needing more speed (`TREES` in `physics.h`, about 15 to 50 km/h). Street lamps break and go out (`Scene::lampLog` links a lamp to its lights); lamps on bridges stay. `World::mend` puts things back after ten minutes (`MEND`), once they are out of sight.
 - A `Model` starts with its pure window triangles (`solid`), which are left out of the G-buffer and ray tracing; `glassFS` lays the panes over the picture.
 - Replays store 30 poses a second for 55 s and the moments things broke. They never touch the simulation: cars, wreckage and damage are restored afterwards, and `--soak` checks it. Traffic cones are not replayed.
 - Pictures from the photo camera go to `Pictures/Neon Shuto`.
@@ -131,15 +137,26 @@ DirectX 12 with ray tracing, the same picture as here, and a basic version on Di
 - Tried on the big map and dropped, no measurable gain: thinning distant trees (0.7M triangles fewer), drawing only the painted marks in view, 48 or 96 hiding buildings. The G-buffer has no single expensive group: buildings, props, leaves and cars cost about the same each.
 - `--bench` also prints simulation and encoding time, triangles per detail level and how many boxes buildings hid. The chip has no fan: compare versions by alternating runs, never one after the other.
 
+## Status, 2026-12-24 (feel of speed, handbrake, through streets)
+
+- Top speeds 289, 298, 260, 288 and 167 km/h (before 311, 311, 286, 310, 186); 200 to 0 km/h on a dry road in 95 to 100 m (before 107 to 118).
+- `--check`: 205,245 samples, 1 blocked (the bridge railing at Suburb Avenue s 3, at the very edge), 0 sudden stops on every road, new streets included.
+- Computer drivers no longer slide wide: in 765 km on the Shuto Ring at most 0.5 m past the edge.
+- Passed: the four tests in both builds, `--soak`, `--pads`, Metal API validation in a night scene. The verge test now slows down for street corners, as any driver must; its limits are the same.
+- `--bench`, alternated with the version before: 27.8 and 29.4 ms before, 27.7 and 29.5 ms now.
+- The mesh changed and `assets/baked/world.nsl` was baked again. `assets/windows/light.nsl` was not: that needs a Windows PC.
+- An independent review found one real fault, the spin after letting go of the handbrake (fixed and tested), and a street that could end on itself in a future map (fixed, the present map is the same without it).
+- Known: a guard rail the player breaks stays open for ten minutes, for the other racers too.
+- Not tested: driving by a person, a real controller, sound by ear, Windows (syntax check only).
+
 ## Status, 2026-12-24 (controllers, driving, roads, mirrors)
 
-- `--check`: 61 blocked samples and 4 sudden stops became 1 and 0. The blocked one is a bridge railing in a flared corner (Suburb Avenue s 3). The computer driver can still slide wide on the Shuto Ring near s 9270-9410.
+- `--check`: 61 blocked samples and 4 sudden stops became 1 and 0. The blocked one is a bridge railing in a flared corner (Suburb Avenue s 3).
 - The limited-slip differential no longer pushes harder in one step than evens the wheels out. Before, rounding alone decided whether a start spun its wheels, and Mac and Windows builds started differently.
 - Waterfalls: `shadeG` tells the temporal filters how fast the water falls (`FALL` in `1_common.metal`); the layers in `falls()` must keep close to that speed.
 - The mesh changed and `assets/baked/world.nsl` was baked again for it. `assets/windows/light.nsl` was not: that needs a Windows PC.
 - `--bench`, alternated with the version before: G-buffer about 0.1 to 0.2 ms more, everything else equal.
 - Passed: the four tests in both builds, `--soak`, `--pads`, Metal API validation in nine scenes. An independent review found 13 defects and four on Windows, all of them fixed; the fixes in the photo mode, replay, camera and key menu were not tested on their own.
-- Known: the barriers of crossings 3, 11, 12 and 15 touch guard rails; water stands 0.3 to 0.4 m over ramp 96 at s 331-339.
 - Not tested: a real controller, driving by a person, sound by ear, mirrors in rain, Windows.
 
 ## Status, 2026-12-24 (speed on the big map)

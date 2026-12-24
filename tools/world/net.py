@@ -266,12 +266,87 @@ def shoot(roads, region, seed=5):
                 s += step
         front = born
     return new
+def connect(roads, open_, ground, log=print):
+    """Leads streets that end blind on into the network: in a bend into another blind street, or square onto the side of a road nearby.
+    open_(x, z): may a street run here; ground(points): height of the land."""
+    wanted = {r.name for r in roads if getattr(r, 'dead', False)}; turned = [r for r in roads if r.kind == 'main' and not r.loop and r.origin not in wanted and r.end[0] and r.end[0].t == 'dead' and r.end[1] and r.end[1].t != 'dead']
+    def flip(r): r.p = r.p[::-1].copy(); r.end = r.end[::-1]; moved(r, r)
+    def moved(old, new):                          # what ended on the old line now ends on the new one
+        for q in roads:
+            for i, E in enumerate(q.end):
+                if E and E.t == 'T' and E.host is old: _, E.s, E.side, _ = project(new, q.p[-1 if i else 0]); E.host = new
+        TEES[id(new)] = TEES.get(id(new), []) + TEES.pop(id(old), []) if old is not new else TEES.get(id(new), [])
+    for r in turned: flip(r)                      # worked on from their blind end
+    blind = [r for r in roads if r.kind in ('main', 'small') and not r.loop and r.origin not in wanted and r.end[1] and r.end[1].t == 'dead']; total = len(blind); done = [0, 0]
+    line = {}                                     # per road: samples every 4 m, direction, distance along it
+    def put(r): q = resample(r.p, 4, r.loop); line[id(r)] = (r, q, tang(q, r.loop), np.arange(len(q)) * length(r) / max(len(q) - (0 if r.loop else 1), 1))
+    for r in roads: put(r)
+    def bend(b, v, c, n, k): m = np.hypot(*(c - b)) * k; t = np.linspace(0, 1, 60)[:, None]; return (1 - t) ** 3 * b + 3 * (1 - t) ** 2 * t * (b + v * m) + 3 * (1 - t) * t * t * (c + n * m) + t ** 3 * c   # leaves b along v, arrives at c against n
+    def radius(q): e = np.diff(q, axis=0); a, b = e[:-1], e[1:]; return (np.hypot(*b.T) / np.maximum(np.abs(np.arctan2(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0], (a * b).sum(1))), 1e-6)).min()   # of the fine curve, so short bends count too
+    def clear(q, r, keep, other, tail, S):        # nothing else in the way; its own road may touch the first metres, the one it goes to the last
+        for o, P_, L in S:
+            hit = np.hypot(q[:, None, 0] - P_[None, :, 0], q[:, None, 1] - P_[None, :, 1]) < HW[o.kind] + (13 if o.kind in GRADE else 16)
+            if o is r: hit &= (L < keep - 45)[None]
+            if o is other: hit[-14:] = False
+            if o is other and tail is not None: hit &= (L < tail - 45)[None]
+            if hit.any(): return False
+        g = ground(q); return all(open_(*x) for x in q[::3]) and (len(q) < 7 or np.abs(g[6:] - g[:-6]).max() < 24 * (.12 if r.kind == 'main' else .17))
+    def last(r): return max([E.s for q in roads for E in q.end if E and E.t == 'T' and E.host is r], default=0) + 26  # a street keeps the part that others join
+    def best(r):
+        L = length(r); e = r.p[-1]; main = r.kind == 'main'; reach = 420 if main else 290; S = [(o, q[k], l[k]) for o, q, _, l in line.values() for k in [np.hypot(*(q - e).T) < reach + 130] if k.any()]; tee_s = {}
+        for q in roads:
+            for E in q.end:
+                if E and E.t == 'T' and E.host is not None: tee_s.setdefault(id(E.host), []).append(E.s)
+        starts = [(back, *at(r, L - back)) for back in (0, 20, 40, 60, 85, 110) if L - back > max(last(r), 40)] or [(0, *at(r, L))]; todo = []
+        turn = lambda a, b: math.acos(max(-1, min(1, float(a @ b))))
+        for o in blind:
+            if o is r or o.origin or r.origin or o.end[0].host is r or r.end[0].host is o: continue   # nor may a street end on itself
+            M = length(o)
+            if np.hypot(*(o.p[-1] - e)) > 330: continue
+            for back, b, v in starts:
+                for b2 in (0, 20, 40, 60, 85, 110):
+                    if b2 and M - b2 < max(last(o), 40): break
+                    c, w = at(o, M - b2); d = np.hypot(*(c - b))
+                    if 24 < d < 330: x = (c - b) / d; todo.append((d + 45 * (turn(v, x) + turn(x, -w)) + .3 * (back + b2) - 30, back, b, v, o, c, w, M - b2, 0.))
+        for o, q, t, l in list(line.values()):
+            if o.kind not in ('main', 'small') or o is r: continue
+            M = length(o); k = np.nonzero((np.hypot(*(q - e).T) < reach) & ((l > 30) & (l < M - 30) | o.loop))[0][::2]
+            for i in k:
+                s = l[i]
+                if any(1 < abs(s - x) < 34 for x in tee_s.get(id(o), ())): continue
+                side = 1 if (e - q[i]) @ left(t[i]) >= 0 else -1; n = left(t[i]) * side; c = q[i] + n * (HW[o.kind] + 15)
+                for back, b, v in starts:
+                    d = np.hypot(*(c - b))
+                    if d > 18: x = (c - b) / d; todo.append((d + 45 * (turn(v, x) + turn(x, -n)) + .3 * back, back, b, v, o, c, n, None, s))
+        todo.sort(key=lambda x: x[0])
+        for cost, back, b, v, o, c, n, tail, s in todo[:700]:
+            if cost > (680 if main else 520): break
+            for k in (.4, .55, .7):
+                q = bend(b, v, c, n, k)
+                if radius(q) < (26 if main else 15): continue
+                q = resample(q, 4)
+                if tail is None: q = np.vstack([q, c - n * 8, c - n * 15.5])
+                if clear(q, r, L - back, o, tail, S): return cost, back, q, o, tail, s
+        return None
+    plan = {id(r): best(r) for r in blind}
+    while True:
+        r = min((r for r in blind if plan[id(r)]), key=lambda r: (r.kind != 'main', plan[id(r)][0]), default=None)   # main roads choose first
+        if r is None: break
+        now = best(r)                             # the others may have changed since
+        if now is None or now[0] > plan[id(r)][0] + 1: plan[id(r)] = now; continue
+        _, back, q, o, tail, s = now; p = cut(r, 0, length(r) - back); blind.remove(r)
+        if tail is None: r.p = resample(np.vstack([p[:-1], q]), 4); r.end[1] = End('T', o, project(o, q[-1])[1], project(o, q[-2])[2]); TEES.setdefault(id(o), []).append(r.end[1]); done[1] += 1
+        else:
+            r.p = resample(np.vstack([p[:-1], q[:-1], cut(o, 0, tail)[::-1]]), 4); r.end[1] = o.end[0]; blind.remove(o); roads[:] = [x for x in roads if x is not o]; line.pop(id(o)); moved(o, r); done[0] += 1
+        moved(r, r); put(r)
+    for r in turned: flip(r)
+    log('blind streets:', total, 'of them', 2 * done[0], 'joined in pairs,', done[1], 'led to a road,', len(blind), 'left'); return roads
 # ------------------------------------------------------------------ whole network
 CLOVER = [('Shuto Ring', 'West Kaigan Highway'), ('Shuto Ring', 'Neon Highway')]
 TRUMPET = [('West Kaigan Highway', 0, 'Yama Highway'), ('Neon Highway', 0, 'Yama Highway'), ('Yama Highway', 1, 'Neon Highway'), ('Hills Highway', 0, 'Yama Highway'), ('Hills Highway', 1, 'Neon Highway'), ('Neon Highway', 1, 'Shuto Ring')]
 DIAMOND = [('Shuto Ring', 'Pine Valley Road'), ('Shuto Ring', 'Temple Highway', (1155, 640)), ('Shuto Ring', 'Lake Avenue'), ('Shuto Ring', 'Garden Avenue', (570, 815)), ('Shuto Ring', 'Ring West'), ('Shuto Ring', 'Kitsune Pass', (1103, 405)), ('Shuto Ring', 'South Avenue'),
     ('Yama Highway', 'Summit Avenue'), ('Yama Highway', 'Wind Farm Road'), ('Hills Highway', 'Skyline Boulevard'), ('Yama Highway', 'Riverside Avenue'), ('Yama Highway', 'Stadium Road'), ('West Kaigan Highway', 'Lake Avenue'), ('Neon Highway', 'Riverside Avenue')]
-def build(verbose=True, region=None):
+def build(verbose=True, region=None, open_=None, ground=None):
     roads, rings = load(); log = print if verbose else (lambda *a: None)
     for n, x, z, rad in rings: a = np.arange(0, 2 * math.pi, 4 / rad); roads.append(Road('ring', n, np.stack([x + rad * np.cos(a), z + rad * np.sin(a)], 1), True))   # clockwise seen from above with z to the south: left-hand traffic
     for r in roads:
@@ -289,7 +364,9 @@ def build(verbose=True, region=None):
             if d < 60:
                 p = m.p if e else m.p[::-1]; k = np.array([project(h, q)[0] for q in p[-60:]]) > 45; q = p[:len(p) - min(60, len(p)) + (np.nonzero(k)[0][-1] if k.any() else 0) + 1]; u = at(h, s)[1]; n = left(u); n = n if (c - q[-1]) @ n > 0 else -n
                 p = resample(hermite(np.vstack([q[::6], q[-1:], (c + n * 1)[None], (c + n * 40)[None], (c + n * 97)[None]])), 4); m.p = p if e else p[::-1].copy(); m.stop = (e,); corners(m)
-    join(roads); by = lambda n: [r for r in roads if n in getattr(r, 'names', ())]
+    a, b = (next(r for r in roads if r.name == n) for n in ('Coast Line', 'Loop Line')); s = project(b, a.p[0])[1] + 70; c, u = at(b, s); k = cum(a) > 190; q = a.p[k]; v = q[0] - q[3]; v = v / np.hypot(*v); m = np.hypot(*(c - q[0])) * .4; t = np.linspace(0, 1, 60)[:, None]
+    u = u if u @ v > 0 else -u; q = np.vstack([((1 - t) ** 3 * q[0] + 3 * (1 - t) ** 2 * t * (q[0] + v * m) + 3 * (1 - t) * t * t * (c - u * m) + t ** 3 * c)[::-1], q[1:]]); a.p = resample(q, 4)   # the coast railway runs into the loop line, along it at the end
+    join(roads); a.end[0] = End('merge', b, s, 1); by = lambda n: [r for r in roads if n in getattr(r, 'names', ())]
     for r in roads:
         for e in (0, 1):
             if r.end[e] and r.end[e].t == 'T' and any(d[1] in r.names for d in DIAMOND) and min(project(h, r.p[-1 if e else 0])[0] for h in roads if h.kind in LANE) < 110 and e in getattr(r, 'stop', ()): r.end[e] = End('stop')
@@ -317,6 +394,7 @@ def build(verbose=True, region=None):
         if not done: log('NO DIAMOND', a, b)
     roads += ramps
     if region: st = shoot(roads, region); log(len(st), 'local streets', round(sum(map(length, st)) / 1000, 1), 'km'); roads += st
+    if open_: connect(roads, open_, ground, log)
     return roads
 
 if __name__ == '__main__':
