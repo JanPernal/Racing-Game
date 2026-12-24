@@ -86,12 +86,11 @@ NVIDIA Reflex and exclusive full screen do not exist on a Mac; "Low latency: on 
 
 ## Windows
 
-A basic version, built on the Mac, that needs nothing installed. **Never run on Windows yet** (no Windows machine here); its drawing code was checked through a Metal stand-in and its shader with clang's HLSL front end, not with Microsoft's compiler.
+The DirectX 12 version with ray tracing is in progress: goal, state, setup and next steps are in [windows.md](windows.md).
 
-1. Compiler: llvm-mingw, unpacked in `/Volumes/Disk/MacFiles/llvm-mingw/`; `T` is its folder.
-2. `cmake -S . -B build/windows -DNS_PORTABLE=ON -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_CXX_COMPILER=$T/bin/x86_64-w64-mingw32-clang++ -DCMAKE_RC_COMPILER=$T/bin/x86_64-w64-mingw32-windres -DCMAKE_EXE_LINKER_FLAGS=-static && cmake --build build/windows -j8`
-3. `"Neon Shuto" --export art.bin` with the Mac game (textures, signs, font and map picture; again after any change to them), then `zsh tools/windows/pack.sh art.bin` makes `build/Neon Shuto Windows.zip`.
+What exists is a basic version on Direct3D 11 that needs nothing installed. **Never run on Windows yet**; its drawing code was checked through a Metal stand-in.
 
+- On a Mac: llvm-mingw, `T` is its folder. `cmake -S . -B build/windows -DNS_PORTABLE=ON -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_CXX_COMPILER=$T/bin/x86_64-w64-mingw32-clang++ -DCMAKE_RC_COMPILER=$T/bin/x86_64-w64-mingw32-windres -DCMAKE_EXE_LINKER_FLAGS=-static && cmake --build build/windows -j8 --target pack` makes `build/windows/Neon Shuto Windows.zip`.
 - `src/main_win.cpp`: window, keys, mouse, XInput, WASAPI, settings, log (`%LOCALAPPDATA%\Neon Shuto\log.txt`, shown in a message box when it stops).
 - `src/renderer_basic.cpp` + `shaders/basic.hlsl`: class `Renderer` without ray tracing: 4x MSAA, three shadow cascades, lamp grid, fog, particles, interface. It draws only through `src/gpu.h`; `src/gpu_d3d11.cpp` is that on Direct3D 11.
 - Missing there: ray-traced and wet reflections, baked light, HDR, upscaling; their settings are shown but do nothing.

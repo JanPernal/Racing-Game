@@ -63,6 +63,15 @@ target_link_libraries(NeonShuto sim d3d11 dxgi d3dcompiler dxguid uuid ole32 she
 if(MINGW)
   target_link_options(NeonShuto PRIVATE -static -Wl,--stack,8388608)
 endif()
+# The game's files next to the program, so that it runs straight from the build folder. art.zip (signs, lettering, map picture, small surfaces) is drawn by the Mac version: "Neon Shuto" --export art.bin
+file(GLOB PACKS CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/assets/packs/*)
+set(DATA ${CMAKE_BINARY_DIR}/data)
+add_custom_command(OUTPUT ${DATA}/art.bin COMMAND ${CMAKE_COMMAND} -E make_directory ${DATA}/map ${DATA}/packs COMMAND ${CMAKE_COMMAND} -E chdir ${DATA} ${CMAKE_COMMAND} -E tar xf ${CMAKE_SOURCE_DIR}/assets/windows/art.zip --touch DEPENDS ${CMAKE_SOURCE_DIR}/assets/windows/art.zip VERBATIM)
+add_custom_target(data ALL COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_SOURCE_DIR}/shaders/basic.hlsl ${CMAKE_SOURCE_DIR}/assets/models.nsm ${DATA} COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_SOURCE_DIR}/assets/map/map.bin ${DATA}/map COMMAND ${CMAKE_COMMAND} -E copy_if_different ${PACKS} ${DATA}/packs DEPENDS ${DATA}/art.bin VERBATIM)
+# cmake --build <folder> --target pack: the zip for players
+set(PACK "Neon Shuto Windows")
+add_custom_target(pack COMMAND ${CMAKE_COMMAND} -E rm -rf ${PACK} ${PACK}.zip COMMAND ${CMAKE_COMMAND} -E make_directory ${PACK} COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:NeonShuto> "${CMAKE_SOURCE_DIR}/tools/windows/READ ME.txt" ${PACK} COMMAND ${CMAKE_COMMAND} -E copy_directory data ${PACK}/data COMMAND ${CMAKE_COMMAND} -E tar cf ${PACK}.zip --format=zip ${PACK} WORKING_DIRECTORY ${CMAKE_BINARY_DIR} VERBATIM)
+add_dependencies(pack NeonShuto data)
 endif()
 endif()
 enable_testing()

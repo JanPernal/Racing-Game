@@ -1,0 +1,3 @@
+# Keep every file byte for byte on Windows too: the scripts and shaders expect plain line ends.
+* -text
+"tools/windows/READ ME.txt" text eol=crlf
