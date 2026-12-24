@@ -105,7 +105,7 @@ A basic version, built on the Mac, that needs nothing installed. **Never run on 
 - `--roam 0-11` or `--course 0-1` with `--shot` and `--pace` picks the place.
 
 - `--shot out.png [--t s] [--cam 0-6] [--at x y z tx ty tz] [--title] [--finish] [--size w h] [--debug n] [--set key value] [--ui map|pause|photo|garage|settings0..5] [--go place] [--scratch] [--near model n distance angle] [--cloud 0-1]`
-- `--bench`: time per pass. The MetalFX line reads far too high (idle clocks); trust "sustained frame time".
+- `--bench [--t s]`: time per pass. "undisturbed" is the fastest tenth of each pass; the MetalFX line reads too high (idle clocks). Then ten stretches at full load.
 - `--pace [--t s]`: 60 Hz deadline test with dynamic resolution on.
 - `NS_AUTOSTART=1 NS_LOG=1 NS_MUTE=1`: the real window with the AI driving. It renders nothing while hidden or on another Space, unless `NS_HIDDEN=1` and VSync is off. `NS_SETTINGS=file` uses another settings file.
 
@@ -113,15 +113,28 @@ A basic version, built on the Mac, that needs nothing installed. **Never run on 
 
 - MetalFX wants `jitterOffset = +jitter` here. The other sign still looks plausible but leaves edges jagged.
 - `visRaw` is 8-bit unsigned: 0 marks "no occlusion sample", values are stored as `ao * .9 + .1`.
+- Skipping work on every second pixel saves almost nothing by itself: the idle threads wait for their neighbours in the SIMD group. Run the two halves of the chessboard as separate, packed dispatches (`chess()` in `4_light.metal`, `dispatchHalves`).
+- The same program measured seven times in a row gave 4.5 to 9.3 ms for one pass (heat, other programs). To judge a change, switch it on and off from frame to frame inside one run.
+- The stored light (`assets/baked/world.nsl`) belongs to a fingerprint of the mesh, index order included. Reorder anything and the game falls back to rougher light, saying "no baked light for this world".
 - More early-outs in the light loop made it slower (SIMD divergence).
 - The MacBook Air throttles: the same frame went from 17 to 29 ms after a few minutes of benchmarks. Test with a long `--pace`.
 
 ## Performance
 
-- Hidden by buildings: up to 24 nearby buildings (`Scene::occluders`, exact boxes) hide clusters and prop tiles when all eight corners of a box lie behind one and the same block. City: 968 clusters drawn becomes 320, about 13% less G-buffer time. `--no-occlusion` turns it off; seven views were compared, six identical, one within normal run-to-run noise.
+- Hidden by buildings: up to 24 nearby buildings (`Scene::occluders`, exact boxes) hide clusters and prop tiles when all eight corners of a box lie behind one and the same block (tested with up to nine planes per building). City: 968 clusters drawn becomes 320, about 13% less G-buffer time. `--no-occlusion` turns it off; seven views were compared, six identical, one within normal run-to-run noise.
 - Also in: instanced props with up to three detail levels, frustum culling per cluster and tile, baked light probes, dynamic resolution with MetalFX, sun rays of 140 m for reflections and 180 m for haze, window reflections traced only within 45 m, lossy GPU compression of the surface textures (63 MB less in all), particle and debris pools reserved once (3000 and 320).
 - Measured and left alone: simulation, AI included, is 0.07 ms per frame; far props are 0.01M triangles in the city and 0.02M in the forest, so impostors would save almost nothing; everything fits in 900 MB, so nothing is streamed.
+- Reflections (setting "ray traced"): every second pixel per frame, cars every pixel; `temporal` fills the gaps (alpha -1 in `reflRaw`).
+- Tried on the big map and dropped, no measurable gain: thinning distant trees (0.7M triangles fewer), drawing only the painted marks in view, 48 or 96 hiding buildings. The G-buffer has no single expensive group: buildings, props, leaves and cars cost about the same each.
 - `--bench` also prints simulation and encoding time, triangles per detail level and how many boxes buildings hid. The chip has no fan: compare versions by alternating runs, never one after the other.
+
+## Status, 2026-12-24 (speed on the big map)
+
+- Against the version before, alternated, render scale 0.5, undisturbed GPU time: city at night 14.4 to 13.4 ms (reflections 3.0 to 1.9, direct light and occlusion 1.6 to 1.3); mountains 10.9 and 11.2 ms, no difference beyond noise. Encoding on the CPU about 4% less.
+- Pictures: six places compared, 45 to 52 dB against the version before (two runs of one version: about 60 dB). Reflections other than on cars settle a little slower.
+- Passed: the four tests in both builds, `--soak`, all 61 setting values. `--check` finds the same 61 blocked samples and 7 sudden stops as before.
+- Under full load on a warm chip with other programs running, the city still takes 24 to 32 ms per frame at scale 0.5; dynamic resolution then goes to its floor. Next gains must come from the G-buffer (4 ms) or from lower default settings.
+- Not tested: driving by a person, gamepad, sound by ear, HDR, Windows.
 
 ## Status, 2026-12-23 (scans built in)
 
