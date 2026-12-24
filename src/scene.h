@@ -7,7 +7,7 @@
 struct Cluster { f3 lo, hi; uint32_t first, count; float maxDist; }; // up to 64 m of the world mesh; maxDist: beyond it nothing in here is worth a pixel
 // 256 m square of the world mesh. Its clusters, and so its triangles, are stored one after another: quarter by quarter (part), and inside a quarter the big triangles first.
 struct Zone { static constexpr float SIZE = 256; f3 lo, hi; int x, z; uint32_t cluster, clusters, part[5]; };
-struct Model { uint32_t first, count, firstLow, countLow, solid = 0, glass = 0; }; // cars: `solid` indices at the start are pure glass, which rays pass through; the first `glass` ones may hold glass
+struct Model { uint32_t first, count, firstLow, countLow, solid = 0, glass = 0, mirror = 0; }; // `mirror` indices at the end of a high car model are its mirrors' glass; cars: `solid` indices at the start are pure glass, which rays pass through; the first `glass` ones may hold glass
 // Where things are inside car shape m, in metres; s points forward.
 struct Cabin { float x, hipS, hipY, headS, headY, dashFront, dashRear, dashY, width, belt, back, wheelS, wheelY; }; const Cabin& cabin(int m); float carGlass(int m, f3 l, f3 n);  // index ranges in the shared index buffer
 struct Parked { f3 p, dir, color; bool kei; };
@@ -24,13 +24,14 @@ struct Scene {
   Net net; World world; Mesh mesh, decals; std::vector<Light> lights; std::vector<Cluster> clusters; std::vector<Zone> zones; std::vector<Block> blocks; std::vector<Occluder> occluders; std::vector<Parked> parked;
   std::vector<Prop> props; std::vector<Placed> placed; std::vector<Tile> tiles; std::vector<std::array<f2, 3>> lots; // lots: centre, axis, half size of everything built
   uint32_t worldIndexCount = 0, decalFirst = 0, decalCount = 0; Model cars[4], kei, wheel, cone, driver, helmet, steering, arm; f3 towerPos;
-  struct Crossing { f3 p; int rail; float s; f3 at[2], across[2], face[2], lamp[2][2]; bool closed = false; float down = 0; }; std::vector<Crossing> levelCrossings; struct Station { int rail; float s; }; std::vector<Station> stations; struct Spinner { int kind; f3 p, axis; float speed; }; std::vector<Spinner> spinners; // props that turn round axis: wind turbines, the big wheel
+  struct Crossing { f3 p; int rail; float s; f3 at[2], across[2], face[2], lamp[2][2]; bool closed = false; float down = 0; int arm[2] = {-1, -1}; bool snapped[2] = {false, false}; }; /* arm: its collider */ std::vector<Crossing> levelCrossings; struct Station { int rail; float s; }; std::vector<Station> stations; struct Spinner { int kind; f3 p, axis; float speed; }; std::vector<Spinner> spinners; // props that turn round axis: wind turbines, the big wheel
   void build(const std::string& models);  // everything below, then clusters + instanced and dynamic models appended to one vertex/index buffer
   int prop(const std::string& name) const { for (size_t k = 0; k < props.size(); k++) if (props[k].name == name) return int(k); fprintf(stderr, "no model called %s\n", name.c_str()); exit(1); }
   int put(int prop, f3 p, float yaw, float scale = 1, f3 color = {1, 1, 1});     // returns a handle that stays valid while the world is being built
   void putRail(int prop, f3 a, f3 b, bool flip, Rail* rail);                      // a piece of barrier from a to b; flip: its back faces the other side
   void stretch(float rise, float length); // leans the prop placed last by `rise` metres per metre along its z axis and stretches it `length` times
-  int hiddenVer = 0; std::vector<int> hiddenLog; void hide(int placedIndex, bool yes) { if (placedIndex >= 0) { placed[size_t(placedIndex)].hidden = yes; hiddenVer++; hiddenLog.push_back(placedIndex); } } // hiddenLog: what changed since the renderer last looked
+  int hiddenVer = 0; std::vector<int> hiddenLog; static int armId(int crossing, int side) { return -2 - crossing * 2 - side; } bool isHidden(int id) const { return id >= 0 ? placed[size_t(id)].hidden : id < -1 && levelCrossings[size_t(-2 - id) / 2].snapped[(-2 - id) & 1]; } // ids below -1 are the arms of level crossings, which move and so are not placed
+  void hide(int placedIndex, bool yes) { if (placedIndex < -1) levelCrossings[size_t(-2 - placedIndex) / 2].snapped[(-2 - placedIndex) & 1] = yes; if (placedIndex >= 0) { placed[size_t(placedIndex)].hidden = yes; hiddenVer++; hiddenLog.push_back(placedIndex); } } // hiddenLog: what changed since the renderer last looked
  private:
   Mesh propMesh; void loadModels(const std::string& path); void loadPacks(const std::string& dir); void showroom(const char* names); void makeProps(); void addProp(const char* name, const std::vector<Mesh>& lods, f3 far, bool plant, float trace); void buildWorld(); void buildPlaces(); void cluster(); void tile(); void stress();
 };

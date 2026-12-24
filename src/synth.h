@@ -13,7 +13,7 @@ struct AudioParams {
   std::atomic<float> cabin{0};                        // 1: listener inside the car
   std::atomic<int> impacts{0}, shifts{0}, beeps{0}, ticks{0}, thunder{0}, smashes{0}, pops{0};  // counters: one more means play it once
   std::atomic<int> smashKind{0}; std::atomic<float> smashGain{0}, popGain{0};  // something at the roadside broke: 1 rail, 2 masonry, 3 wood, 4 cabinet
-  std::atomic<float> impactGain{0}, beepHz{0}, thunderDist{0};
+  std::atomic<float> impactGain{0}, beepHz{0}, thunderDist{0}; std::atomic<int> clicks{0}; std::atomic<float> horn{0}, gas{0}; // the indicator's relay, the horn, nitrous oxide flowing
   std::atomic<float> master{.8f}, volEngine{1}, volFx{1}, volAmbience{1}, volMusic{0}, mood{.3f};  // mood: how much of the music plays, 0 pad only to 1 everything
 };
 class Synth {

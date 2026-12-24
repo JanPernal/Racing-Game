@@ -27,16 +27,27 @@ The download is about 530 MB. An M3 or newer is recommended, because the game tr
 
 ## Controls
 
-| Key | Action | Xbox controller |
-| --- | --- | --- |
-| WASD or arrows | Drive | Triggers, left stick |
-| Space | Handbrake | A |
-| C / V | Camera / look back | Y / LB |
-| R | Back to the road | B |
-| M / T | Map / travel | View / D-pad left |
-| X | Driving help | D-pad right |
-| P | Photo camera | |
-| Esc | Pause | Menu |
+Xbox, PlayStation 5 and PlayStation 4 controllers work by cable or Bluetooth. Every key, mouse button and controller button below can be changed in Settings, Controls, "Buttons and keys"; dead zones, steering curve, gearbox (automatic or manual), ABS and vibration are on the same page.
+
+| Action | Key | Xbox | PlayStation |
+| --- | --- | --- | --- |
+| Steer | A D or left, right | Left stick | Left stick |
+| Accelerate, brake | W S or up, down | RT, LT | R2, L2 |
+| Handbrake | Space | A | Cross |
+| Gear up, down (manual gearbox) | E, Q | B, X | Circle, Square |
+| Nitro | Shift | RB | R1 |
+| Look around | Hold the right mouse button and drag, or I J K L | Right stick | Right stick |
+| Look back | V | LB | L1 |
+| Camera | C | Y | Triangle |
+| Horn | H | Press the right stick | R3 |
+| High beam | B | Press the left stick | L3 |
+| Indicators, hazard lights | , . / | D-pad left, right, up | D-pad left, right, up |
+| Back to the road | R | D-pad down | D-pad down |
+| Map | M | View | Create or Share |
+| Photo mode | P | not set | Touchpad |
+| Driving help, next place, telemetry | X, T, Tab | not set | not set |
+| Pause | Esc | Menu | Options |
+| Full screen, graphics preset | F or F11, G | | |
 
 ## What is inside
 

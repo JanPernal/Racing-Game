@@ -81,6 +81,7 @@ struct Builder {
   }
   void tree(f3 p, float h) { int id = S.put(S.prop("ginkgo0") + R.i(0, 2), p, R.r(0, 6.28f), h / 7.5f); collider(p, V3(1, 0, 0), .2f, .2f, -1, 4); breaks(id, WOODY, 5); }
   void breaks(int prop, uint8_t stuff, float strength) { auto& c = S.world.cols.back(); c.prop = prop; c.stuff = stuff; c.strength = strength; } // the last collider can be knocked down
+  void trunk(int prop, f3 foot) { if (S.net.covers(foot.x, foot.z, foot.y, -1, .15f) >= 0) { S.hide(prop, true); return; } auto& q = S.placed[size_t(prop)]; S.world.cols.push_back(treeCollider(S.props[q.prop].name.c_str(), foot, q.i.scale, q.i.c, q.i.s)); S.world.cols.back().prop = prop; } // the trunk of a tree that stands there
   bool overlaps(f2 c, f2 ax, f2 h, float gapAlong) const {
     f2 az = V2(-ax.y, ax.x); for (auto& l : lots) { f2 d = c - l.c; float R2 = h.x + h.y + l.h.x + l.h.y; if (simd_dot(d, d) > R2 * R2) continue; f2 lz = V2(-l.ax.y, l.ax.x); bool sep = false;
       for (f2 a : {ax, az, l.ax, lz}) { float ra = fabsf(simd_dot(ax, a)) * h.x + fabsf(simd_dot(az, a)) * h.y, rb = fabsf(simd_dot(l.ax, a)) * l.h.x + fabsf(simd_dot(lz, a)) * l.h.y; if (fabsf(simd_dot(d, a)) > ra + rb + gapAlong) sep = true; } if (!sep) return true; }

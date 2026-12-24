@@ -29,7 +29,7 @@ if(NS_WORLD_BIG)
   add_compile_definitions(WORLD_BIG=1)
 endif()
 set(CORE src/game.cpp src/cinema.cpp src/life.cpp src/scene.cpp src/world.cpp src/places.cpp src/models.cpp)
-add_library(sim STATIC src/geometry.cpp src/track.cpp src/physics.cpp src/synth.cpp src/settings.cpp src/nav.cpp)
+add_library(sim STATIC src/geometry.cpp src/track.cpp src/physics.cpp src/synth.cpp src/settings.cpp src/controls.cpp src/nav.cpp)
 if(WIN32)
   target_sources(sim PRIVATE src/math_win.cpp) # in place of the system's functions, see there
   set_source_files_properties(src/math_win.cpp PROPERTIES COMPILE_OPTIONS "-fno-builtin;-ffp-contract=off")
@@ -53,7 +53,7 @@ file(GLOB BAKED CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/assets/baked/*.nsl) # ligh
 set_source_files_properties(${BAKED} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/baked HEADER_FILE_ONLY ON)
 add_executable(NeonShuto MACOSX_BUNDLE src/main.mm src/renderer.mm src/atlas.mm src/audio.mm ${CORE} ${RES} ${MAPFILE} ${MODELS} ${PICTURES} ${PACKS} ${BAKED})
 set_target_properties(NeonShuto PROPERTIES OUTPUT_NAME "Neon Shuto" MACOSX_BUNDLE_INFO_PLIST ${CMAKE_SOURCE_DIR}/src/Info.plist.in MACOSX_BUNDLE_BUNDLE_NAME "Neon Shuto" MACOSX_BUNDLE_GUI_IDENTIFIER "local.neonshuto" MACOSX_BUNDLE_BUNDLE_VERSION 1 MACOSX_BUNDLE_SHORT_VERSION_STRING 0.1)
-target_link_libraries(NeonShuto sim "-framework Metal" "-framework MetalFX" "-framework QuartzCore" "-framework AppKit" "-framework ImageIO" "-framework AVFAudio" "-framework GameController")
+target_link_libraries(NeonShuto sim "-framework Metal" "-framework MetalFX" "-framework QuartzCore" "-framework AppKit" "-framework ImageIO" "-framework AVFAudio" "-framework GameController" "-framework CoreHaptics")
 # Seal the finished bundle (shaders included) so it still opens after being copied to another drive.
 add_custom_target(sign ALL COMMAND codesign --force --sign - $<TARGET_BUNDLE_DIR:NeonShuto> DEPENDS NeonShuto VERBATIM)
 else()

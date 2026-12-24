@@ -2,8 +2,8 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
-const char* const PAGE_NAMES[PAGES] = {"DISPLAY", "GRAPHICS", "EFFECTS", "CAMERA", "WORLD", "SOUND"};
-static const std::vector<const char*> ONOFF = {"OFF", "ON"}, LMH = {"LOW", "MEDIUM", "HIGH"}, VOL = {"0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"};
+const char* const PAGE_NAMES[PAGES] = {"DISPLAY", "GRAPHICS", "EFFECTS", "CAMERA", "WORLD", "CONTROLS", "SOUND"};
+static const std::vector<const char*> ONOFF = {"OFF", "ON"}, LMH = {"LOW", "MEDIUM", "HIGH"}, VOL = {"0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"}, DEAD = {"0 %", "2 %", "4 %", "6 %", "8 %", "10 %", "12 %", "15 %", "20 %", "25 %", "30 %"};
 Settings::Settings() {
   all = {
     {PAGE_DISPLAY, "display_mode", "Display mode", "Full screen gives the game its own space and the most direct path to the display", {"WINDOW", "BORDERLESS", "FULL SCREEN"}, 0},
@@ -34,6 +34,7 @@ Settings::Settings() {
     {PAGE_GRAPHICS, "shadows", "Shadows", "Screen space is cheaper but misses anything outside the picture", {"OFF", "SCREEN SPACE", "RAY TRACED", "RAY TRACED HIGH"}, 2},
     {PAGE_GRAPHICS, "ambient_occlusion", "Ambient occlusion", "Soft darkening in corners and under cars", {"OFF", "SCREEN SPACE", "RAY TRACED", "RAY TRACED HIGH"}, 2},
     {PAGE_GRAPHICS, "reflections", "Reflections", "Screen space can only mirror what is in the picture", {"BAKED ONLY", "SCREEN SPACE", "RAY TRACED", "RAY TRACED HIGH"}, 2},
+    {PAGE_GRAPHICS, "mirrors", "Mirrors", "What the car's own mirrors show. High smooths the edges and adds the wet road and more lamps", {"SIMPLE", "RAY TRACED", "RAY TRACED HIGH"}, 1},
     {PAGE_GRAPHICS, "static_reflections", "Matte reflections", "How rough a surface may be before it uses baked reflections instead", LMH, 1},
 
     {PAGE_EFFECTS, "volumetrics", "Volumetric quality", "Resolution of the haze that light beams travel through", {"OFF", "LOW", "MEDIUM", "HIGH"}, 2},
@@ -60,20 +61,35 @@ Settings::Settings() {
     {PAGE_WORLD, "sky", "Weather", "Changing moves through all of them. Wet roads have less grip", {"CHANGING", "CLEAR", "OVERCAST", "DRIZZLE", "RAIN", "STORM", "FOG"}, 0},
     {PAGE_WORLD, "time", "Time of day", "Changing lets the sun rise and set while you drive", {"CHANGING", "SUNRISE", "MORNING", "MIDDAY", "GOLDEN HOUR", "SUNSET", "DUSK", "NIGHT"}, 0},
     {PAGE_WORLD, "day_length", "Length of a day", "How long one full day and night takes while the time is changing", {"12 MIN", "24 MIN", "48 MIN", "96 MIN"}, 1},
-    {PAGE_WORLD, "assist", "Driving assist", "Also on the X key while driving", {"SIMULATION", "SPORT", "ASSISTED"}, 1},
     {PAGE_WORLD, "physics", "Physics rate", "Simulation steps per second for every car", {"480 Hz", "960 Hz"}, 0},
     {PAGE_WORLD, "traffic", "Traffic", "Everyday cars on the roads. Applies the next time you start", {"OFF", "LIGHT", "NORMAL"}, 2},
     {PAGE_WORLD, "guidance", "Route guidance", "Line on the small map and turn directions to your destination", ONOFF, 1},
 
+    {PAGE_CONTROLS, "bindings", "Buttons and keys", "Choose what every key, mouse button and controller button does", {"CHANGE"}, 0},
+    {PAGE_CONTROLS, "gearbox", "Gearbox", "Manual: you change gear, down through neutral into reverse. The clutch works by itself", {"AUTOMATIC", "MANUAL"}, 0},
+    {PAGE_CONTROLS, "assist", "Driving assist", "Traction and stability control, and how much the steering helps", {"SIMULATION", "SPORT", "ASSISTED"}, 1},
+    {PAGE_CONTROLS, "abs", "Anti-lock brakes", "Keeps the wheels turning, so the car still steers while you brake hard", ONOFF, 1},
+    {PAGE_CONTROLS, "steer_sensitivity", "Steering sensitivity", "How far the stick has to move for full lock", {"60 %", "80 %", "100 %", "120 %", "150 %"}, 2},
+    {PAGE_CONTROLS, "steer_curve", "Steering response", "Gentle leaves more room for small corrections around the middle of the stick", {"DIRECT", "NORMAL", "GENTLE"}, 1},
+    {PAGE_CONTROLS, "dead_left", "Left stick dead zone", "Raise it if the car pulls to one side while you do not touch the stick", DEAD, 4},
+    {PAGE_CONTROLS, "dead_right", "Right stick dead zone", "Raise it if the view turns by itself", DEAD, 6},
+    {PAGE_CONTROLS, "dead_trigger", "Trigger dead zone", "Raise it if the car brakes or accelerates by itself", DEAD, 2},
+    {PAGE_CONTROLS, "vibration", "Vibration", "Slides, kerbs, gear changes and impacts in your hands", {"OFF", "LOW", "FULL"}, 2},
+    {PAGE_CONTROLS, "look_speed", "Looking around", "How quickly the view follows the stick, and returns when you let go", {"SLOW", "NORMAL", "FAST"}, 1},
+    {PAGE_CONTROLS, "look_invert", "Invert up and down", "For looking around", ONOFF, 0},
+    {PAGE_CONTROLS, "mouse_sensitivity", "Mouse sensitivity", "Only matters when steering or looking is bound to the mouse or touchpad", {"50 %", "75 %", "100 %", "150 %", "200 %"}, 2},
+
     {PAGE_SOUND, "volume", "Master volume", "", VOL, 9}, {PAGE_SOUND, "volume_engine", "Engines", "", VOL, 10}, {PAGE_SOUND, "volume_effects", "Tyres, wind and impacts", "", VOL, 10}, {PAGE_SOUND, "volume_ambience", "Rain and surroundings", "", VOL, 10}, {PAGE_SOUND, "volume_music", "Music", "Grows with speed and with the race", VOL, 6},
-    {PAGES, "car", "Car", "", {"0", "1", "2", "3", "4"}, 0}, {PAGES, "paint", "Paint", "", {"0", "1", "2", "3", "4", "5", "6", "7"}, 0}};
+    {PAGES, "car", "Car", "", {"0", "1", "2", "3", "4"}, 0}, {PAGES, "paint", "Paint", "", {"0", "1", "2", "3", "4", "5", "6", "7"}, 0}, {PAGES, "tyres", "Tyres", "", {"0", "1"}, 0}};
 }
-static const SettingId IN_PRESET[] = {S_TEX, S_ANISO, S_DETAIL, S_SHADOW, S_AO, S_REFL, S_ROUGH, S_VOLUME, S_GRID, S_WATER, S_CAUSTICS, S_PARTICLES, S_PLIGHT};
-static const int LEVELS[4][std::size(IN_PRESET)] = {{0, 2, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0}, {1, 3, 1, 2, 1, 1, 0, 1, 1, 1, 0, 1, 1}, {1, 3, 1, 2, 2, 2, 1, 2, 1, 1, 1, 1, 1}, {2, 4, 3, 3, 3, 3, 2, 3, 2, 2, 1, 2, 2}};
+static const SettingId IN_PRESET[] = {S_TEX, S_ANISO, S_DETAIL, S_SHADOW, S_AO, S_REFL, S_ROUGH, S_VOLUME, S_GRID, S_WATER, S_CAUSTICS, S_PARTICLES, S_PLIGHT,
+  S_MIRROR};
+static const int LEVELS[4][std::size(IN_PRESET)] = {{0, 2, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0}, {1, 3, 1, 2, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1}, {1, 3, 1, 2, 2, 2, 1, 2, 1, 1, 1, 1, 1, 1}, {2, 4, 3, 3, 3, 3, 2, 3, 2, 2, 1, 2, 2, 2}};
 void Settings::preset(int l) { l = std::clamp(l, 0, 3); for (size_t i = 0; i < std::size(IN_PRESET); i++) all[IN_PRESET[i]].value = LEVELS[l][i]; all[S_PRESET].value = l; version++; }
 void Settings::match() { for (int l = 0; l < 4; l++) { bool same = true; for (size_t i = 0; i < std::size(IN_PRESET); i++) same &= all[IN_PRESET[i]].value == LEVELS[l][i]; if (same) { all[S_PRESET].value = l; return; } } all[S_PRESET].value = 4; }
 void Settings::set(SettingId i, int v) { auto& s = all[size_t(i)]; v = std::clamp(v, 0, int(s.options.size()) - 1); if (i == S_PRESET && v < 4) { preset(v); return; } if (s.value == v) return; s.value = v; version++; for (auto k : IN_PRESET) if (k == i) match(); }
-void Settings::change(SettingId i, int step) { auto& s = all[size_t(i)]; int n = i == S_PRESET ? 4 : int(s.options.size()), v = s.value; bool scale = s.page == PAGE_SOUND || i == S_FOV; v = scale ? std::clamp(v + step, 0, n - 1) : v >= n ? (step > 0 ? 0 : n - 1) : (v + step % n + n) % n; set(i, v); }
-bool Settings::load(const std::string& path) {
-  FILE* f = fopen(path.c_str(), "r"); if (!f) return false; char key[64]; int v; while (fscanf(f, "%63s %d", key, &v) == 2) for (auto& s : all) if (!strcmp(s.key, key)) s.value = std::clamp(v, 0, int(s.options.size()) - 1); fclose(f); match(); version++; return true; }
-bool Settings::save(const std::string& path) const { FILE* f = fopen(path.c_str(), "w"); if (!f) return false; for (auto& s : all) fprintf(f, "%s %d\n", s.key, s.value); return fclose(f) == 0; }
+void Settings::change(SettingId i, int step) { auto& s = all[size_t(i)]; int n = i == S_PRESET ? 4 : int(s.options.size()), v = s.value; bool scale = s.page == PAGE_SOUND || i == S_FOV || i == S_STEER || i == S_MOUSE || (i >= S_DEADL && i <= S_DEADT); v = scale ? std::clamp(v + step, 0, n - 1) : v >= n ? (step > 0 ? 0 : n - 1) : (v + step % n + n) % n; set(i, v); }
+Tuning Settings::tuning() const { static const float D[11] = {0, .02f, .04f, .06f, .08f, .10f, .12f, .15f, .20f, .25f, .30f}, SENS[5] = {.6f, .8f, 1, 1.2f, 1.5f}, CURVE[3] = {1, 1.4f, 2}, MOUSE[5] = {.5f, .75f, 1, 1.5f, 2}; auto& s = *this; return {D[s[S_DEADL]], D[s[S_DEADR]], D[s[S_DEADT]], CURVE[s[S_CURVE]], SENS[s[S_STEER]], MOUSE[s[S_MOUSE]]}; }
+bool Settings::load(const std::string& path) { // what is bound stands there as action.slot and a number, 0 for nothing
+  FILE* f = fopen(path.c_str(), "r"); if (!f) return false; char line[256], key[64]; int v; bool mirrors = false; while (fgets(line, sizeof line, f)) { if (sscanf(line, "%63s %d", key, &v) != 2) continue; mirrors |= !strcmp(key, all[S_MIRROR].key); for (auto& s : all) if (!strcmp(s.key, key)) s.value = std::clamp(v, 0, int(s.options.size()) - 1); if (char* dot = strchr(key, '.')) { const int slot = dot[1] - '0'; *dot = 0; for (int a = 0; a < ACTIONS; a++) if (!strcmp(ACTION[a].key, key)) binds.put(a, slot, v); } } fclose(f); if (!mirrors && all[S_PRESET].value < 4) all[S_MIRROR].value = LEVELS[all[S_PRESET].value][std::size(IN_PRESET) - 1]; match(); version++; return true; } // a file from before there were mirrors to choose keeps its preset
+bool Settings::save(const std::string& path) const { FILE* f = fopen(path.c_str(), "w"); if (!f) return false; for (auto& s : all) fprintf(f, "%s %d\n", s.key, s.value); for (int a = 0; a < ACTIONS; a++) for (int k = 0; k < 3; k++) fprintf(f, "%s.%d %d\n", ACTION[a].key, k, binds.code[a][k]); return fclose(f) == 0; }

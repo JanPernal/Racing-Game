@@ -16,7 +16,7 @@ struct FrameInput {
 };
 struct RenderStats { float gpuMs = 0, cpuMs = 0, latencyMs = 0, shown = 1; int draws = 0, clusters = 0, tris = 0, hiddenBy = 0, propTris[3] = {}; int w = 0, h = 0; std::vector<std::pair<std::string, float>> passes; }; // shown: pictures on the display for each frame drawn
 // Settings that are built into the shaders or the size of a texture. Changing one rebuilds them in the background.
-struct Quality { int aniso = 8, shadow = 2, ao = 2, refl = 2, rough = 1, fog = 2, grid = 1, water = 1, caustics = 1, plight = 1, tex = 1024; bool hdr = false; bool operator==(const Quality&) const = default; };
+struct Quality { int aniso = 8, shadow = 2, ao = 2, refl = 2, mirror = 1, rough = 1, fog = 2, grid = 1, water = 1, caustics = 1, plight = 1, tex = 1024; bool hdr = false; bool operator==(const Quality&) const = default; };
 struct RenderConfig { Quality q; float detail = 1, drops = 1; bool occlusion = true; int outW = 2160, outH = 1398; float maxScale = 0.56f, minScale = 0.36f; bool dynamicRes = true;
 #ifdef _WIN32
   int dlss = 0, frames = 0; // DLSS: 0 off, 1 at full resolution, 2 quality to 5 ultra performance; frames generated for each one drawn

@@ -25,6 +25,11 @@ struct Track {
   float railHeight(const TrackSample& q) const { return q.tunnel ? 6.f : q.elevated ? 1.75f : .9f; }
   bool nearGap(float s, float margin, int side = 0) const;
   float shoulder() const { return fast() ? 1.5f : kind == RAMP ? 1.4f : 1.2f; } float side(const TrackSample& q) const { return std::max(shoulder(), q.walk); } // width of what lies beside the asphalt
+  float reach(float walk) const { return walk > 0 ? std::max(walk, .3f) + 3.2f : shoulder() + 2.2f; } // how far from the asphalt the ground belongs to the road
+  float beside(float e, float walk, float kerb = 1, float* slope = nullptr) const { // height of that ground against the asphalt, e metres from its edge. World::road() draws the same line: change both
+    const float w = std::max(walk, .3f), K = CURB * kerb * smooth01(.3f, 1.f, walk), g = kind == SMALL ? .3f : .5f, sh = shoulder(); const float x[4] = {walk > 0 ? .2f : g, walk > 0 ? w : g + .01f, walk > 0 ? w + 1.6f : sh + .6f, reach(walk)}, y[4] = {walk > 0 ? K : -.01f, walk > 0 ? K : -.01f, walk > 0 ? -.25f : -.26f, -.85f};
+    if (slope) *slope = 0; if (e < x[0]) return y[0] * smooth01(0, x[0], e); for (int i = 0; i < 3; i++) if (e < x[i + 1]) { const float m = (y[i + 1] - y[i]) / std::max(x[i + 1] - x[i], .01f); if (slope) *slope = i ? m : 0; return y[i] + m * (e - x[i]); } return y[3]; }
+  float kerb(float s, int side) const { float k = 1; for (auto& g : gaps) { if (g.side && side != g.side) continue; float d = fabsf(s - g.s); if (closed) d = std::min(d, length - d); k = std::min(k, smooth01(0, 1.5f, d - g.half)); } return k; } // 0 where it is lowered for a junction
   void finish();
 };
 // Height field on a 4 m grid, split into the same triangles that are drawn.
@@ -47,7 +52,7 @@ struct Net {
   float ground(float x, float z, float y, f3* n = nullptr, bool* onRoad = nullptr, int* road = nullptr) const;
   struct Near { int road = -1; Track::Hit h; float dist = 1e9f; };
   Near nearest(float x, float z, float y = -1e9f, bool rails = false) const;  // closest road of all, any distance; rails: railways and rivers count too
-  int covers(float x, float z, float y, int self = -1, float margin = 0) const; // road (other than self) whose asphalt lies here, or -1
+  int covers(float x, float z, float y, int self = -1, float margin = 0, bool rails = false) const; // road (other than self) whose asphalt lies here, or -1; rails: railways instead
   void index();  // rebuild the lookup grids after changing r
   float clearance(float x, float z) const { return nearest(x, z).dist; }
  private:

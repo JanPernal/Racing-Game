@@ -11,14 +11,14 @@ Roads and land come from `assets/map/map.bin`, compiled from the drawn plan (see
 
 The app is self-contained and runs from any drive. Only the settings (a small text file in Application Support) are stored on the internal drive.
 
-Drive WASD or arrows, Space handbrake, C camera (7, the last is the cockpit), P photo camera, V look back, R reset, M map, F full screen, G graphics preset, Esc pause, Tab telemetry,
-B debug views, X driving assist (simulation, sport, assisted), T travel to the next place in free roam. Menus: arrows, Enter, Esc, Q/E page, or the mouse.
-Gamepads: triggers, left stick, A handbrake, Y camera, B reset, Menu pause, Options map.
+Default controls: the table in [README](../README.md). `src/controls.*` holds them: the window code of each system only reports codes (`Devices::key`, `set`, `stick`, `move`), and `Devices::read` turns them into `Input` with the player's bindings and dead zones. Menu navigation is fixed.
+F9 shows debug views. The Mac reads every controller through Game Controller and shakes it through Core Haptics; Windows uses XInput for Xbox and Raw Input with `readSony` for PlayStation controllers (no vibration there).
 The title screen offers Shuto Circuit (3 laps), Bayshore Expressway (1 lap), free roam, the garage (5 cars, 8 paints), the map and settings.
 
 ## Layout
 
-- `src/geometry`, `track`, `physics`, `synth`, `settings`, `nav`: portable simulation (480 or 960 Hz), engine and effect sounds, settings table, route finding.
+- `src/geometry`, `track`, `physics`, `synth`, `settings`, `controls`, `nav`: portable simulation (480 or 960 Hz), engine and effect sounds, settings table, keys and controllers, route finding.
+- Driving in `physics.cpp`: ABS in every assist level (setting), clutch open while the handbrake is pulled so the revs follow the throttle, manual gearbox (gear 0 neutral, -1 reverse), nitro (`Car::nitro`), slipstream (`World::draught`), drift tyres (`driftKit`).
 - `CARS` in `physics.cpp`: every car's name, body, engine note, weight, wheelbase and drive split. Bodies: `bodySdf` in `models.cpp`, look: `otherBody` in `1_common.metal`.
 - `src/track.cpp`: loads the map file (roads, land, regions) and works out rails, road ends and the ground under a wheel.
 - `src/world.cpp` (land, roads, bridges, water, rail lines), `src/places.cpp` (buildings, plants, furniture, landmarks), both on `builder.h`; `src/life.cpp` (traffic, trains, level crossings, turbines); `models.cpp`, `atlas.mm`: cars, signs. `scene.cpp` loads models,
@@ -66,13 +66,16 @@ Dynamic resolution reacts to missed refreshes, not GPU timestamps. Timestamps in
 - Rain cover is a 1024 m map that wraps around and traces only the strips that come into view.
 - Baked light: a fine probe grid in the city, a coarse one that follows the terrain (and the road inside the tunnel) elsewhere.
 - Barriers are chains of rails, not boxes: separate boxes made cars stop dead at their joints.
+- The ground beside a road is one line, `Track::beside()`, used by both the drawn strips (`road()` in `world.cpp`) and the physics (`Net::ground`). Asphalt wins over shoulders, shoulders of neighbouring roads blend, land counts where it is higher. `track.cpp` shapes the land to match: `press()` under the roads, then banks and embankments, then `decks()` marks what now hangs in the air as bridge. `map_test` counts steps beside the roads, `physics_test` drives along the verges.
+- Tunnel mouths (`portal()` in `world.cpp`): the wing walls go on the side away from the twin carriageway.
+- Level crossings: the barriers stand square to the road, as far back as every part of them, raised or lowered, needs to clear the trains (at least 2 m of air). An arm is not a placed prop: its collider (`Crossing::arm`) lies far above the world while the arm is up, its break has `Stuff` ARM and an id below -1 (`Scene::armId`), `snapped` hides it.
 - Traffic follows its lane without tyre physics until something hits it, then it becomes a free body.
 
 ## Light, wreckage and film
 
 - `Game::daylight` puts the sun and moon where they stand over Tokyo in late October; `Frame.key` is whichever lights the scene. The daytime sky is a small lookup table (`skyLut`). Daylight probes are baked once as sky visibility and scaled by the sky, so the clock can run freely.
 - Grading follows the light (`Frame.grade`), setting "Colour style". Lamps switch on by dusk (`lampOn`).
-- What can break has a `Stuff` and a `strength` (closing speed in m/s). Bridge and tunnel walls, buildings, poles and the oldest trees are SOLID. `World::mend` puts things back once they are out of sight.
+- What can break has a `Stuff` and a `strength` (closing speed in m/s). Bridge and tunnel walls, buildings and poles are SOLID; every tree breaks, thicker trunks needing more speed (`TREES` in `physics.h`, about 15 to 50 km/h). `World::mend` puts things back once they are out of sight.
 - A `Model` starts with its pure window triangles (`solid`), which are left out of the G-buffer and ray tracing; `glassFS` lays the panes over the picture.
 - Replays store 30 poses a second for 55 s and the moments things broke. They never touch the simulation: cars, wreckage and damage are restored afterwards, and `--soak` checks it. Traffic cones are not replayed.
 - Pictures from the photo camera go to `Pictures/Neon Shuto`.
@@ -98,10 +101,11 @@ DirectX 12 with ray tracing, the same picture as here, and a basic version on Di
 
 - `--check`: finds anything solid standing on a road, then drives every road in the middle and along both edges looking for sudden stops. Run it after every map change.
 - `--intro` films the start, `--replay s` plays the last stretch back for s seconds, `--hour h` sets the clock, `--steer s t` drives by hand from second t.
+- `--pads [s]`: every button of an imaginary controller through the whole input code, then live values of connected ones. `--press action s` (names as in the settings file) holds an action from second s in a `--shot`, `--drag x y` turns the camera with the right mouse button.
 - `--soak`: replays, a finished race, then ten simulated minutes of random driving and menu keys; fails on NaN, falling out of the world or too many instances.
 - `--roam 0-11` or `--course 0-1` with `--shot` and `--pace` picks the place.
 
-- `--shot out.png [--t s] [--cam 0-6] [--at x y z tx ty tz] [--title] [--finish] [--size w h] [--debug n] [--set key value] [--ui map|pause|photo|garage|settings0..5] [--go place] [--scratch] [--near model n distance angle] [--cloud 0-1]`
+- `--shot out.png [--t s] [--cam 0-6] [--at x y z tx ty tz] [--title] [--finish] [--size w h] [--debug n] [--set key value] [--ui map|pause|photo|garage|binds|settings0..6] [--go place] [--scratch] [--near model n distance angle] [--cloud 0-1]`
 - `--bench [--t s]`: time per pass. "undisturbed" is the fastest tenth of each pass; the MetalFX line reads too high (idle clocks). Then ten stretches at full load.
 - `--pace [--t s]`: 60 Hz deadline test with dynamic resolution on.
 - `NS_AUTOSTART=1 NS_LOG=1 NS_MUTE=1`: the real window with the AI driving. It renders nothing while hidden or on another Space, unless `NS_HIDDEN=1` and VSync is off. `NS_SETTINGS=file` uses another settings file.
@@ -121,9 +125,22 @@ DirectX 12 with ray tracing, the same picture as here, and a basic version on Di
 - Hidden by buildings: up to 24 nearby buildings (`Scene::occluders`, exact boxes) hide clusters and prop tiles when all eight corners of a box lie behind one and the same block (tested with up to nine planes per building). City: 968 clusters drawn becomes 320, about 13% less G-buffer time. `--no-occlusion` turns it off; seven views were compared, six identical, one within normal run-to-run noise.
 - Also in: instanced props with up to three detail levels, frustum culling per cluster and tile, baked light probes, dynamic resolution with MetalFX, sun rays of 140 m for reflections and 180 m for haze, window reflections traced only within 45 m, lossy GPU compression of the surface textures (63 MB less in all), particle and debris pools reserved once (3000 and 320).
 - Measured and left alone: simulation, AI included, is 0.07 ms per frame; far props are 0.01M triangles in the city and 0.02M in the forest, so impostors would save almost nothing; everything fits in 900 MB, so nothing is streamed.
+- Mirrors (setting `mirrors`): the glass (M_GALV, param 1 + car) is aimed at the driver's eye in `mirrors()` in models.cpp and lies at the end of a high car model (`Model::mirror`). It is drawn last in the G-buffer by a pipeline of its own (`gFSMirror`): inside the car shader the ray code made every car pixel slower. It traces one ray (RAY TRACED) or two (HIGH) per pixel and stores the result as light the surface gives off, so no denoiser touches it, with the motion of the mirrored image. SIMPLE shows sky, road and the lamps of the cars behind without rays.
+- Exposure: a car right in front (2 to 16 m) hardly counts in `autoExposure` and holds the exposure the more of the picture it covers; the own cabin counts 12%. The player's headlights also dim towards such a car (`dip` in `Game::fill`).
 - Reflections (setting "ray traced"): every second pixel per frame, cars every pixel; `temporal` fills the gaps (alpha -1 in `reflRaw`).
 - Tried on the big map and dropped, no measurable gain: thinning distant trees (0.7M triangles fewer), drawing only the painted marks in view, 48 or 96 hiding buildings. The G-buffer has no single expensive group: buildings, props, leaves and cars cost about the same each.
 - `--bench` also prints simulation and encoding time, triangles per detail level and how many boxes buildings hid. The chip has no fan: compare versions by alternating runs, never one after the other.
+
+## Status, 2026-12-24 (controllers, driving, roads, mirrors)
+
+- `--check`: 61 blocked samples and 4 sudden stops became 1 and 0. The blocked one is a bridge railing in a flared corner (Suburb Avenue s 3). The computer driver can still slide wide on the Shuto Ring near s 9270-9410.
+- The limited-slip differential no longer pushes harder in one step than evens the wheels out. Before, rounding alone decided whether a start spun its wheels, and Mac and Windows builds started differently.
+- Waterfalls: `shadeG` tells the temporal filters how fast the water falls (`FALL` in `1_common.metal`); the layers in `falls()` must keep close to that speed.
+- The mesh changed and `assets/baked/world.nsl` was baked again for it. `assets/windows/light.nsl` was not: that needs a Windows PC.
+- `--bench`, alternated with the version before: G-buffer about 0.1 to 0.2 ms more, everything else equal.
+- Passed: the four tests in both builds, `--soak`, `--pads`, Metal API validation in nine scenes. An independent review found 13 defects and four on Windows, all of them fixed; the fixes in the photo mode, replay, camera and key menu were not tested on their own.
+- Known: the barriers of crossings 3, 11, 12 and 15 touch guard rails; water stands 0.3 to 0.4 m over ramp 96 at s 331-339.
+- Not tested: a real controller, driving by a person, sound by ear, mirrors in rain, Windows.
 
 ## Status, 2026-12-24 (speed on the big map)
 

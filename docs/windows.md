@@ -69,6 +69,8 @@ Use `cs_6_5`, `vs_6_5` or `ps_6_5` as `game.txt` says. `-Zpr` is required: Metal
 4. Build and look at the Mac version: `bake.h`, `settings.*`, `game.cpp` and `renderer.h` were changed behind `_WIN32` or `NS_PORTABLE`.
 5. `--pace`, `--soak`, `--near` and `--check` exist only on the Mac.
 6. A new release, with the owner's yes.
+7. Written on the Mac, never run here (the C++ passes a syntax check with MinGW, the HLSL was only generated): the mirrors (`gFSMirror`, drawn by `pMirror` in the G-buffer pass; `glimpse()` in `basic.hlsl`), the exposure that ignores a car right in front (it now reads depth and normals, textures 1 and 2) and the new dials in the cars. Look at `--cam 6` with a car behind, with every value of `mirrors`. Also the indicators on the car body, the motion of waterfalls, and all of the new input in `main_win.cpp`: XInput and PlayStation controllers side by side (the one last pressed counts), number pad and shift keys, mouse buttons let go outside the window.
+8. The world changed: bake `assets/windows/light.nsl` again, see "The world is not quite the Mac's". Until then the game works out rougher light.
 
 ## How it works
 

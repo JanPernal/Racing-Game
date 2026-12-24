@@ -8,9 +8,44 @@ static GOut shadeG(GVary i, thread const Scene& S) {
   const device Instance& in = S.inst[i.inst]; SurfIn I; I.mat = i.mat & 255; I.param = i.mat >> 8; I.uv = i.uv; I.uvx = dfdx(i.uv); I.uvy = dfdy(i.uv); I.P = i.wp; I.L = i.lp; I.V = normalize(S.F.camPos.xyz - i.wp); I.N = normalize(i.n); I.Nl = normalize(float3(i.ln)); I.dPx = dfdx(i.wp); I.dPy = dfdy(i.wp); if (dot(I.N, I.V) < 0 && I.mat != M_LEAF) { float3 g = normalize(cross(I.dPx, I.dPy)); if (dot(g, I.V) < 0) g = -g; if (dot(g, I.N) < 0) { I.N = -I.N; I.Nl = -I.Nl; } }
   I.col = float4(i.col); I.fp = min(length(I.dPx), length(I.dPy)); I.fp = max(I.fp, length(i.wp - S.F.camPos.xyz) * S.F.camUp.w * 2 / S.F.res.y * .8); I.hq = true; I.icol = float3(i.icol); I.brake = in.color.w; I.headl = in.headlights; I.spin = in.spin;
   // fp across the pattern direction for grazing surfaces
-  Surf s = evalSurface(S, I); GOut o; o.albedo = float4(s.albedo, s.metal); o.normal = octEnc(s.N); o.mat = float4(s.rough, s.coat, s.ao, s.wet); o.emissive = float4(min(s.emissive, 200.0), 0); o.motion = i.prev.xy / i.prev.z * float2(.5, -.5) + .5 - (i.pos.xy - S.F.jitter) / S.F.res; return o; }
+  Surf s = evalSurface(S, I); GOut o; o.albedo = float4(s.albedo, s.metal); o.normal = octEnc(s.N); o.mat = float4(s.rough, s.coat, s.ao, s.wet); o.emissive = float4(min(s.emissive, 200.0), 0); float3 prev = i.prev;
+  if (I.mat == M_FALLS) { float det = I.uvx.x * I.uvy.y - I.uvx.y * I.uvy.x; if (abs(det) > 1e-12) { float3 down = (I.dPy * I.uvx.x - I.dPx * I.uvy.x) / det; float l = length(down); down *= min(1.0, 2 / max(l, 1e-4)); prev -= MUL(S.F.prevViewProjNJ, float4(down * (FALL * S.F.prevCamPos.w), 0)).xyw; } } // where this water was a frame ago; without it the filters average the fall into a still curtain
+  o.motion = prev.xy / prev.z * float2(.5, -.5) + .5 - (i.pos.xy - S.F.jitter) / S.F.res; return o; }
 fragment GOut gFS(GVary i [[stage_in]], SCENE_PARAMS) { SCENE; return shadeG(i, S); }
+// The glass of a car's mirrors (M_GALV, param 1 + model). It is shaded here with rays of its own, sharp and complete in every frame, so neither the denoiser nor its history touches it; the rest of the frame takes it for something that glows.
+// Returns the light, and in w how far away it is seen. L: the place on the car; Lh, who: what was hit, for the motion vectors. The inner mirror looks out past the own car as if through an empty rear window.
+static float4 mirrorSees(thread const Scene& S, float3 P, float3 d, float3 L, uint model, float far, float cone, thread uint& who, thread float3& Lh) {
+  const device Instance& me = S.inst[who]; float3 mx = MUL(me.model, float4(1, 0, 0, 0)).xyz, my = MUL(me.model, float4(0, 1, 0, 0)).xyz, mz = MUL(me.model, float4(0, 0, 1, 0)).xyz, l = float3(dot(d, mx), dot(d, my), dot(d, mz)); float skip = .004; who = 0; Lh = 0; float3 c;
+  if (abs(L.x) < .4) { float3 H = float3(1, 1.9, model == 5 ? 1.75 : 2.40), t = (select(float3(-H.x, -.1, -H.z), H, l > 0) - L) / select(float3(1e-5), l, abs(l) > 1e-5); skip = max(min(t.x, min(t.y, t.z)), .004); }
+#if Q_MIRROR
+  Hit h = traceClosest(S, P, d, skip, 1800); float t = 1800; if (h.hit) { t = h.t; HitInfo H = fetchHit(S, h, P, d, cone); H.I.fp += far * cone; Lh = H.I.L; who = h.inst; c = shadeHit(S, H, Q_MIRROR > 1 ? 16 : 8, true);
+#if Q_MIRROR > 1
+    if (S.F.weather.x > .3 && H.I.N.y > .9 && t < 160) { float3 q = H.I.P + float3(0, .03, 0), r = float3(d.x, abs(d.y), d.z); Hit g = traceClosest(S, q, r, .02, 90); if (g.hit) { HitInfo G = fetchHit(S, g, q, r, cone * 6); c += shadeHit(S, G, 4, false) * (.03 + .97 * pow(1 - saturate(r.y), 5.0)) * S.F.weather.x * .7; } }
+#endif
+    c = mix(fogColor(S, d), c, hazeT(S, P.y, P.y + d.y * t, t, .00105)); } else c = mix(fogColor(S, d), sky(S, d), smoothstep(.0, .25, d.y));
+  float3 about = c;
+#else
+  // The imitation: sky, a road as flat as the car stands, the glow of the surroundings along the horizon, and the cars behind as dark shapes with their lamps, known from the moving lights.
+  float t = 1800; SH sh = probe(S, P + float3(0, .5, 0)); float3 about = max(shEval(sh, normalize(float3(d.x, max(d.y, .06), d.z)), 1.2), 0.0); c = d.y > 0 ? mix(fogColor(S, d), sky(S, d), smoothstep(.0, .25, d.y)) : float3(0);
+  if (d.y <= 0) { t = min(max(L.y, .2) / max(-d.y, .003), 600.0); float3 G = P + d * t; SH sg = probe(S, G + float3(0, 1, 0)); float3 E = max(shEval(sg, float3(0, 1, 0), 1), 0.0); E = E * M_PI_F + S.F.keyCol.rgb * saturate(S.F.key.y) * smoothstep(.12, .5, lum(E) / max(lum(sky(S, float3(0, 1, 0))), 1e-4)); /* open to the sun where the baked light sees the sky */ for (uint i = 0; i < min(S.F.numDynLights, 12u); i++) { float3 q; float r; E += lightAt(S.dyn[i], G, q, r) * saturate(q.y); } float side = dot(G - S.F.focus.xyz, mx), along = dot(G, mz), w = .02 + t * .004; float mark = aaBox(abs(abs(side) - 1.8), -1.0, .07, w) * (t < 60 ? step(.5, fract(along / 12)) : .5); c = mix(fogColor(S, d), E / M_PI_F * mix(.09, .45, mark * saturate(1.4 - t * .012)), exp(-t * .004)); }
+  c = mix(c, about, exp(-abs(d.y - .03) * 16) * (.15 + .6 * S.F.keyCol.w));
+#endif
+  // The cars behind, known from the moving lights: the glare of their lamps, and for the imitation the lamps and a dark body too.
+  for (uint i = 0; i < min(S.F.numDynLights, 16u); i++) { const device Light& a = S.dyn[i]; float3 o = float3(a.pos) - P, f = float3(a.dir); if (a.color[2] < .1 || dot(f, o) > 0 || dot(o, o) < 9) continue; float k = dot(o, f) / min(dot(d, f), -1e-3); if (k < 1 || k > t * 1.05 + 3) continue; float3 q = d * k - o; float x = length(cross(q, float3(0, 1, 0))), y = q.y, w = k * cone * .7 + .01; float body = smoothstep(.90 + w, .90 - w, x) * smoothstep(.62 + w, .62 - w, abs(y - .12) + .35 * max(x - .55, 0.0)), glow = length(float2(x - .62, y));
+    if (Q_MIRROR == 0) { c = mix(c, about * .10, body); c += float3(.86, .93, 1) * (3 + 11 * S.F.keyCol.w) * smoothstep(.085 + w, .085 - w, glow); if (body > .5) t = k; } c += float3(.86, .93, 1) * (1.1 / (1 + glow * glow * 160) * saturate(-dot(normalize(o), f) * 6 - 5) * step(k, t + 1.5)); }
+  if (dot(d, S.F.key.xyz) > .9992 && t > 1700) c += S.F.keyCol.rgb * smoothstep(.9992, .9999, dot(d, S.F.key.xyz)) * 25 * S.F.sun.w; float b = lum(c); if (b > 40) c *= 40 / b; return float4(c, t); }
+static GOut mirrorG(GVary i, thread const Scene& S) {
+  const Frame F = S.F; float3 V = normalize(F.camPos.xyz - i.wp), N = normalize(i.n); float far = length(F.camPos.xyz - i.wp), cone = F.camUp.w * 2 / F.res.y; uint who = i.inst; float3 Lh = 0, d0 = reflect(-V, N); float4 c = mirrorSees(S, i.wp, d0, i.lp, i.mat >> 8, far, cone, who, Lh);
+#if Q_MIRROR > 1 // the second ray half a pixel away: smooth edges
+  { uint w2 = i.inst; float3 l2 = 0, p2 = i.wp + (dfdx(i.wp) + dfdy(i.wp)) * .5, n2 = normalize(i.n + (dfdx(i.n) + dfdy(i.n)) * .5); float4 e = mirrorSees(S, p2, reflect(normalize(p2 - F.camPos.xyz), n2), i.lp, i.mat >> 8, far, cone, w2, l2); c.rgb = (c.rgb / (1 + lum(c.rgb)) + e.rgb / (1 + lum(e.rgb))) * .5; c.rgb /= max(1 - lum(c.rgb), .02); }
+#endif
+  GOut o; o.albedo = float4(0, 0, 0, 1); o.normal = octEnc(N); o.mat = float4(1, 0, 0, 0); o.emissive = float4(min(c.rgb * .86, 200.0), 0);
+  // The image does not move with the glass: where was the mirrored point in the last frame? A curved mirror shows it smaller, so it also moves less.
+  const device Instance& me = S.inst[i.inst]; float2 own = i.prev.xy / i.prev.z * float2(.5, -.5) + .5 - (i.pos.xy - F.jitter) / F.res; float3 X = i.wp + d0 * c.w; if (who > 0) X += MUL(S.inst[who].prevModel, float4(Lh, 1)).xyz - MUL(S.inst[who].model, float4(Lh, 1)).xyz;
+  float3 Pp = MUL(me.prevModel, float4(i.lp, 1)).xyz, Np = normalize(MUL(me.prevModel, float4(float3(i.ln), 0)).xyz); X -= Np * (2 * dot(X - Pp, Np)); float4 q = MUL(F.prevViewProjNJ, float4(X, 1)); float bend = 2 * far / (abs(i.lp.x) < .4 ? 2.0 : 1.4); // the radii are those in makeCabin()
+  float2 image = q.xy / max(q.w, .01) * float2(.5, -.5) + .5 - (i.pos.xy - F.jitter) / F.res; o.motion = own + clamp(image - own, -.2, .2) * ((far + c.w) / (far + c.w + bend * c.w)); return o; }
 // Cars with see-through windows: the panes are left out here and laid over the finished picture by glassFS.
+fragment GOut gFSMirror(GVary i [[stage_in]], SCENE_PARAMS) { SCENE; return mirrorG(i, S); }
 fragment GOut gFSCar(GVary i [[stage_in]], SCENE_PARAMS) { SCENE; uint id = i.mat & 255; if ((id == M_CARBODY || id == M_KEIBODY) && glassAt(id == M_KEIBODY ? 4 : i.mat >> 8, i.lp, normalize(float3(i.ln))) > 0) discard_fragment(); if ((id == M_CARBODY || id == M_KEIBODY) && dot(i.n, F.camPos.xyz - i.wp) < 0) { float3 g = cross(dfdx(i.wp), dfdy(i.wp)); if (dot(g, F.camPos.xyz - i.wp) * dot(g, i.n) < 0) i.mat = M_TRIM | 10 << 8; } return shadeG(i, S); } // the body seen from inside is headlining
 fragment float4 glassFS(GVary i [[stage_in]], SCENE_PARAMS) {
   SCENE; uint id = i.mat & 255; if (id != M_CARBODY && id != M_KEIBODY) discard_fragment(); uint m = id == M_KEIBODY ? 4 : i.mat >> 8; float3 nl = normalize(float3(i.ln)), L = i.lp; float g = glassAt(m, L, nl); if (g <= 0) discard_fragment();
