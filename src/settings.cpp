@@ -86,7 +86,7 @@ Settings::Settings() {
     {PAGE_CONTROLS, "mouse_sensitivity", "Mouse sensitivity", "Only matters when steering or looking is bound to the mouse or touchpad", {"50 %", "75 %", "100 %", "150 %", "200 %"}, 2},
 
     {PAGE_SOUND, "volume", "Master volume", "", VOL, 9}, {PAGE_SOUND, "volume_engine", "Engines", "", VOL, 10}, {PAGE_SOUND, "volume_effects", "Tyres, wind and impacts", "", VOL, 10}, {PAGE_SOUND, "volume_ambience", "Rain and surroundings", "", VOL, 10}, {PAGE_SOUND, "volume_music", "Music", "Grows with speed and with the race", VOL, 6},
-    {PAGES, "car", "Car", "", {"0", "1", "2", "3", "4"}, 0}, {PAGES, "paint", "Paint", "", {"0", "1", "2", "3", "4", "5", "6", "7"}, 0}};
+    {PAGES, "car", "Car", "", {"0", "1", "2", "3", "4", "5", "6"}, 0}, {PAGES, "paint", "Paint", "", {"0", "1", "2", "3", "4", "5", "6", "7"}, 0}};
 }
 static const SettingId IN_PRESET[] = {S_TEX, S_ANISO, S_DETAIL, S_SHADOW, S_AO, S_REFL, S_ROUGH, S_VOLUME, S_GRID, S_WATER, S_CAUSTICS, S_PARTICLES, S_PLIGHT,
   S_MIRROR};

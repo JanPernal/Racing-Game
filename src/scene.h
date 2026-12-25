@@ -7,9 +7,10 @@
 struct Cluster { f3 lo, hi; uint32_t first, count; float maxDist; }; // up to 64 m of the world mesh; maxDist: beyond it nothing in here is worth a pixel
 // 256 m square of the world mesh. Its clusters, and so its triangles, are stored one after another: quarter by quarter (part), and inside a quarter the big triangles first.
 struct Zone { static constexpr float SIZE = 256; f3 lo, hi; int x, z; uint32_t cluster, clusters, part[5]; };
-struct Model { uint32_t first, count, firstLow, countLow, solid = 0, glass = 0, mirror = 0; }; // `mirror` indices at the end of a high car model are its mirrors' glass; cars: `solid` indices at the start are pure glass, which rays pass through; the first `glass` ones may hold glass
-// Where things are inside car shape m, in metres; s points forward.
-struct Cabin { float x, hipS, hipY, headS, headY, dashFront, dashRear, dashY, width, belt, back, wheelS, wheelY; }; const Cabin& cabin(int m); float carGlass(int m, f3 l, f3 n);  // index ranges in the shared index buffer
+struct Model { uint32_t first, count, firstLow, countLow, solid = 0, mirror = 0; }; // cars: `solid` indices at the start are panes, which rays pass through, `mirror` ones at the end its mirrors' glass; index ranges in the shared index buffer
+// Where things are inside a car, in metres; s points forward.
+struct Cabin { float x, hipS, hipY, headS, headY, dashFront, dashRear, dashY, width, belt, back, wheelS, wheelY; };
+struct CarModel { Cabin cab; float wbF, wbR, R, track[2]; Model body, far, wheel[2], brake[2], steering; }; // from assets/cars.nsm and cars.txt, one for each of CARS: axles ahead of and behind the middle, wheels (front, rear) with their radius and half track. far: the body from a distance
 struct Parked { f3 p, dir, color; bool kei; };
 // What a model pack says about one of its models (assets/packs/*.txt, written by tools/world/kit.py): footprint, solid parts and lamps, all in the model's own space.
 struct Spec { std::string kind, tags; float hx = 0, hz = 0, h = 0, weight = 1, breaks = 0; bool centre = false; struct Box { float cx, cz, hx, hz, y0, y1; }; std::vector<Box> boxes; std::vector<std::array<float, 12>> lights; };
@@ -24,7 +25,7 @@ struct CarPark { static constexpr float X = 26, Z = 17, FLOOR = 3.4f, RAMP = 15;
 struct Scene {
   Net net; World world; Mesh mesh, decals; std::vector<Light> lights; std::vector<Cluster> clusters; std::vector<Zone> zones; std::vector<Block> blocks; std::vector<Occluder> occluders; std::vector<Parked> parked;
   std::vector<Prop> props; std::vector<Placed> placed; std::vector<Tile> tiles; std::vector<CarPark> carParks; std::vector<std::array<f2, 3>> lots; // lots: centre, axis, half size of everything built
-  uint32_t worldIndexCount = 0, decalFirst = 0, decalCount = 0; Model cars[4], kei, wheel, cone, driver, helmet, steering, arm; f3 towerPos;
+  uint32_t worldIndexCount = 0, decalFirst = 0, decalCount = 0; CarModel cars[CAR_TYPES]; Model cone, driver, helmet, hands, arm; f3 towerPos;
   struct Crossing { f3 p; int rail; float s; f3 at[2], across[2], face[2], lamp[2][2]; bool closed = false; float down = 0; int arm[2] = {-1, -1}; bool snapped[2] = {false, false}; }; /* arm: its collider */ std::vector<Crossing> levelCrossings; struct Station { int rail; float s; }; std::vector<Station> stations; struct Spinner { int kind; f3 p, axis; float speed; }; std::vector<Spinner> spinners; // props that turn round axis: wind turbines, the big wheel
   void build(const std::string& models);  // everything below, then clusters + instanced and dynamic models appended to one vertex/index buffer
   int prop(const std::string& name) const { for (size_t k = 0; k < props.size(); k++) if (props[k].name == name) return int(k); fprintf(stderr, "no model called %s\n", name.c_str()); exit(1); }
@@ -36,9 +37,9 @@ struct Scene {
   std::vector<std::array<int, 2>> ties; // pole and cable: a cable hangs only while both of its poles stand
   std::vector<std::pair<int, uint32_t>> lampLog; std::vector<pfloat3> shine; template <class F> void lampsOf(int id, F&& f) const { for (auto k = std::lower_bound(lampLog.begin(), lampLog.end(), std::make_pair(id, 0u)); k != lampLog.end() && k->first == id; ++k) f(size_t(k->second)); } // lampLog: which light belongs to which placed lamp, so that it goes out when the lamp falls; shine: what every light gives when it is whole
  private:
-  Mesh propMesh; void loadModels(const std::string& path); void loadPacks(const std::string& dir); void showroom(const char* names); void makeProps(); void addProp(const char* name, const std::vector<Mesh>& lods, f3 far, bool plant, float trace); void buildWorld(); void siteCarParks(); void buildPlaces(); void cluster(); void tile(); void stress();
+  Mesh propMesh; void loadModels(const std::string& path); void loadCars(const std::string& home); void loadPacks(const std::string& dir); void showroom(const char* names); void makeProps(); void addProp(const char* name, const std::vector<Mesh>& lods, f3 far, bool plant, float trace); void buildWorld(); void siteCarParks(); void buildPlaces(); void cluster(); void tile(); void stress();
 };
-Mesh makeCoupe(float cell); Mesh makeCar(int model, float cell); Mesh makeKei(float cell); Mesh makeWheel(int seg); Mesh makeCone(); Mesh makeCabin(int m); Mesh makeDriver(); Mesh makeHelmet(); Mesh makeSteering(); Mesh makeArm(); Mesh makeGinkgo(int seed, int lod);
+Mesh makeCone(); Mesh makeDriver(); Mesh makeHelmet(); Mesh makeHands(); Mesh makeArm(); Mesh makeGinkgo(int seed, int lod);
 // Sign atlas layout (v grows downward). kind: 0 vertical sign, 1 horizontal sign, 2 billboard, 3 road sign, 4 misc
 inline f4 atlasRect(int kind, int i) {
   const float S = 1 / 4096.f; float x = 0, y = 0, w = 0, h = 0;

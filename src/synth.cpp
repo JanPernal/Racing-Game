@@ -32,17 +32,22 @@ const EngineSpec SPECS[ENG_KINDS] = {
   {4, {0, 180, 360, 540}, {0, 0, 0, 0}, {.50f, .51f, .50f, .52f}, 1.15f, 9200, .85f, .05f, 0, .35f, 1.18f, {165, 520, 1650}},
   {10, {0, 72, 144, 216, 288, 360, 432, 504, 576, 648}, {0, 1, 0, 1, 0, 1, 0, 1, 0, 1}, {.50f, .52f, .51f, .53f, .50f, .52f, .51f, .50f, .53f, .52f}, 1.05f, 8800, .95f, .04f, 0, .4f, 1.80f, {190, 610, 2100}},
   {3, {0, 240, 480}, {0, 0, 0}, {.36f, .40f, .38f}, .95f, 7600, .40f, .10f, .4f, .15f, 0.72f, {145, 380, 1100}},
-  {4, {0, 180, 360, 540}, {0, 0, 0, 0}, {.80f, .84f, .78f, .86f}, 2.3f, 3800, .30f, .14f, .6f, .1f, 1.00f, {66, 170, 900}}};
+  {4, {0, 180, 360, 540}, {0, 0, 0, 0}, {.80f, .84f, .78f, .86f}, 2.3f, 3800, .30f, .14f, .6f, .1f, 1.00f, {66, 170, 900}},
+  {2, {0, 360}, {0, 0}, {.4f, .4f}, 1, 9000, .3f, 0, 0, 0, .80f, {120, 300, 900}}};
 struct Engine {
-  const EngineSpec* e = &SPECS[0]; int kind = -1; float sr = 48000, ph = 0, rpm = 900, load = 0, spool = 0, pop = 0, whPh = 0, tbPh = 0; float amp[10], last[10]; Delay head[10], tube[2], intake; int hl[10], tl = 1, il = 1; float refl[2] = {}, inRefl = 0;
+  const EngineSpec* e = &SPECS[0]; int kind = -1; float sr = 48000, ph = 0, rpm = 900, load = 0, spool = 0, pop = 0, whPh = 0, tbPh = 0, sway = 0; float amp[10], last[10]; Delay head[10], tube[2], intake; int hl[10], tl = 1, il = 1; float refl[2] = {}, inRefl = 0;
   Filter muf[2], muf2[2], body[3], air, airN, dc, hiss, tick; Noise n;
   float out = 0, turbo = 0;
   void setup(float rate) { sr = rate; for (auto& h : head) h.size(int(sr * .006f)); for (auto& t : tube) t.size(int(sr * .024f)); intake.size(int(sr * .008f)); pick(0); }
   void pick(int k) { k = std::clamp(k, 0, ENG_KINDS - 1); if (k == kind) return; kind = k; e = &SPECS[k]; // hot exhaust gas: sound travels at about 520 m/s
     for (int i = 0; i < 10; i++) { amp[i] = 1; last[i] = 0; hl[i] = std::clamp(int(e->header[i] / 520 * sr), 1, int(head[i].b.size()) - 1); } tl = std::clamp(int(2 * e->pipe / 520 * sr), 4, int(tube[0].b.size()) - 1); il = std::clamp(int(.62f / 345 * sr), 4, int(intake.b.size()) - 1); }
   void block() { float r = clamp01(rpm / e->redline), open = 700 + (2400 + 6000 * e->bright) * (.24f + .76f * load) * (.40f + .60f * r); for (auto& f : muf) f.set(open, .75f, sr); for (auto& f : muf2) f.set(open * 1.9f, .6f, sr); for (int i = 0; i < 3; i++) body[i].set(e->body[i] * (1 + .10f * r), i ? 1.6f : 1.1f, sr); air.set(240 + 420 * r, 1.3f, sr); airN.set(900 + 2600 * r, .7f, sr); dc.set(30, .7f, sr); hiss.set(3000 + 3500 * r, .6f, sr); tick.set(3400, 1.4f, sr); }
+  float motor(float r) { // no pulses, only the hum of the coils and the soft whir of the teeth, both kept low and blurred by a little noise so that nothing whistles
+    turbo = 0; const float w = n(), a = ph * TAU / 720; sway += (w - sway) * .0004f; const float slow = sway * 9, hum = sinf(a * 2) * .50f + sinf(a * 4 + slow) * .22f + sinf(a * 6 - slow) * .12f, whir = (sinf(a * 14 + slow * 3) * .16f + sinf(a * 22 - slow * 4) * .07f) * r * (1 - .5f * r), hush = airN.bp(w) * .10f * r;
+    return out = ((hum * (.35f + .65f * load) * (1 - .45f * r) + whir * (.4f + .6f * load)) * smooth(r * 9) + hush) * e->gain * .52f; }
+  static float smooth(float x) { x = clamp01(x); return x * x * (3 - 2 * x); }
   float run(float tr, float tlLoad) {
-    rpm += (tr - rpm) * (tr > rpm ? .0016f : .0011f); load += (tlLoad - load) * (tlLoad > load ? .0014f : .0009f); ph += rpm * 6 / sr; if (ph >= 720) ph -= 720; const float r = clamp01(rpm / e->redline), breath = .26f + .74f * load; float w = 7.5f + rpm * .0020f, col[2] = {0, 0}, suck = 0, noise = n();
+    rpm += (tr - rpm) * (tr > rpm ? .0016f : .0011f); load += (tlLoad - load) * (tlLoad > load ? .0014f : .0009f); ph += rpm * 6 / sr; if (ph >= 720) ph -= 720; const float r = clamp01(rpm / e->redline); if (kind == ENG_ELECTRIC) return motor(r); const float breath = .26f + .74f * load; float w = 7.5f + rpm * .0020f, col[2] = {0, 0}, suck = 0, noise = n();
     if (load < .08f && r > .45f && pop < .02f && n.unit() > 1 - 5.5f / sr * (.3f + e->bright)) pop = 1; // unburnt fuel igniting in the pipe on a closed throttle
     for (int i = 0; i < e->cyl; i++) { float d = ph - e->fire[i]; if (d < 0) d += 720; if (d < last[i]) { float j = e->rough * (1.6f - r) * (1.2f - .5f * load); amp[i] = 1 + n() * j; } last[i] = d;
       float x = d / w, p = x < 9 ? x * expf(1 - x) : 0; float push = d > 40 && d < 215 ? sinf((d - 40) * 3.14159f / 175) : 0; float s = (p * breath + push * push * .10f * (.5f + breath)) * amp[i]; s += noise * p * breath * (.05f + .07f * r); head[i].write(s); col[e->bank[i]] += head[i].read(hl[i]); if (d > 370 && d < 560) { float q = sinf((d - 370) * 3.14159f / 190); suck -= q * q * amp[i]; } }

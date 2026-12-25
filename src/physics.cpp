@@ -1,4 +1,5 @@
 #include "physics.h"
+#include "synth.h" // the engines have names there
 constexpr float G = 9.81f;
 float engineTorque(float r) { // Nm, broad turbo plateau that falls away near the limiter
   float x = r / 1000; float t = 230 + 330 * smooth01(1.2f, 3.6f, x) - 150 * smooth01(6.2f, 8.2f, x); return r > REDLINE ? 0 : t; }
@@ -9,12 +10,14 @@ void Car::place(f3 g, f3 dir) { soak = wade = 0;
 }
 std::vector<World::RoadRail> World::addRoadRails() { // a barrier along each protected road edge, in pieces of about 4 m, open wherever another road or a railway lies. Returns which piece of road each belongs to
   std::vector<RoadRail> out; const auto& N = *net; const float MAXL = 4.2f;
-  auto outward = [](const Track& t, int i, float sd) { // where a mouth widens in the inside of a sharp corner, the edge seen from one point lies on the road seen from the next: there the barrier moves out until it is clear of both
-    const auto& A = t.at(i); const float d = A.hw + t.railAt(i); for (float o = 0; o < 1.6f; o += .1f) { const f3 p = A.p + A.r * (sd * (d + o)); bool clear = true; for (float s = -8; s <= 8 && clear; s += 1) { const float at = A.s + s; if (!t.closed && (at < 0 || at > t.length)) continue; auto h = t.sample(at); const f3 e = p - h.p; clear = fabsf(simd_dot(e, h.t)) > .8f || fabsf(simd_dot(e, h.r)) > h.hw - .1f; } if (clear) return o; } return 0.f; };
+  auto outward = [](const Track& t, int i, float sd) { // where a mouth widens in the inside of a sharp corner, the edge seen from one point lies on the road seen from the next: there the barrier moves out until it is clear of both, or is left out
+    const auto& A = t.at(i); const float d = A.hw + t.railAt(i); for (float o = 0; o < 1.6f; o += .1f) { const f3 p = A.p + A.r * (sd * (d + o)); bool clear = true; for (float s = -8; s <= 8 && clear; s += 1) { const float at = A.s + s; if (!t.closed && (at < 0 || at > t.length)) continue; auto h = t.sample(at); const f3 e = p - h.p; clear = fabsf(simd_dot(e, h.t)) > .8f || fabsf(simd_dot(e, h.r)) > h.hw - .1f; } if (clear) return o; } return -1.f; };
+  auto shuts = [](const Track& t, f3 a, f3 b) { // a piece on the inside of such a corner that crosses the line on which its own road ends
+    if (!t.closed) for (const auto* q : {&t.a.front(), &t.a.back()}) { const float u = simd_dot(a - q->p, q->t), v = simd_dot(b - q->p, q->t); if (u * v < 0 && fabsf(simd_dot(a + (b - a) * (u / (u - v)) - q->p, q->r)) < q->hw) return true; } return false; };
   for (int q = 0; q < int(N.r.size()); q++) { const Track& t = N.r[size_t(q)]; if (!t.drivable()) continue;
     for (int i = 0; i < t.segments(); i++) { const auto &A = t.at(i), &B = t.at(i + 1); float L = simd_length(B.p - A.p); int n = std::max(1, int(ceilf(L / MAXL)));
-      for (int k = 0; k < 2; k++) { if ((!A.rail[k] || !B.rail[k]) && !t.fast()) continue; float sd = k ? 1 : -1; const float oa = outward(t, i, sd), ob = outward(t, i + 1, sd); f3 a0 = A.p + A.r * (sd * (A.hw + t.railAt(i) + oa)), b0 = B.p + B.r * (sd * (B.hw + t.railAt(i + 1) + ob)); bool deck = A.elevated || A.tunnel || B.elevated || B.tunnel; for (auto& e : t.end) if (!deck && e.type == RoadEnd::MERGE && e.host >= 0) { auto h = N.r[size_t(e.host)].nearest(A.p.x, A.p.z); deck = h.elevated && fabsf(h.p.y - A.p.y) < 2 && hypotf(h.p.x - A.p.x, h.p.z - A.p.z) < h.hw + A.hw + 4; } // beside a motorway's bridge the ramp is on it too
-        for (int j = 0; j < n; j++) { float u0 = float(j) / n, u1 = float(j + 1) / n; f3 a = a0 + (b0 - a0) * u0, b = a0 + (b0 - a0) * u1; if (N.covers(a.x, a.z, a.y, q, .25f) >= 0 || N.covers(b.x, b.z, b.y, q, .25f) >= 0 || N.covers(a.x, a.z, a.y, -1, .6f, true) >= 0 || N.covers(b.x, b.z, b.y, -1, .6f, true) >= 0) continue;
+      for (int k = 0; k < 2; k++) { if ((!A.rail[k] || !B.rail[k]) && !t.fast()) continue; float sd = k ? 1 : -1; const float oa = outward(t, i, sd), ob = outward(t, i + 1, sd); if (oa < 0 || ob < 0) continue; f3 a0 = A.p + A.r * (sd * (A.hw + t.railAt(i) + oa)), b0 = B.p + B.r * (sd * (B.hw + t.railAt(i + 1) + ob)); bool deck = A.elevated || A.tunnel || B.elevated || B.tunnel; for (auto& e : t.end) if (!deck && e.type == RoadEnd::MERGE && e.host >= 0) { auto h = N.r[size_t(e.host)].nearest(A.p.x, A.p.z); deck = h.elevated && fabsf(h.p.y - A.p.y) < 2 && hypotf(h.p.x - A.p.x, h.p.z - A.p.z) < h.hw + A.hw + 4; } // beside a motorway's bridge the ramp is on it too
+        for (int j = 0; j < n; j++) { float u0 = float(j) / n, u1 = float(j + 1) / n; f3 a = a0 + (b0 - a0) * u0, b = a0 + (b0 - a0) * u1; if (shuts(t, a, b) || N.covers(a.x, a.z, a.y, q, .25f) >= 0 || N.covers(b.x, b.z, b.y, q, .25f) >= 0 || N.covers(a.x, a.z, a.y, -1, .6f, true) >= 0 || N.covers(b.x, b.z, b.y, -1, .6f, true) >= 0) continue;
           out.push_back({int(rails.size()), q, i, u0, u1, k, oa, ob}); rails.push_back({V2(a.x, a.z), V2(b.x, b.z), a.y, b.y, std::max(t.railHeight(A), t.railHeight(B))}); if (!deck && !A.guard[k]) { rails.back().stuff = STEEL; rails.back().strength = 4; } } } } }
   for (auto& t : N.r) if (t.drivable() && !t.closed) for (int e = 0; e < 2; e++) if (t.end[e].type >= RoadEnd::DEAD) { const auto& q = e ? t.a.back() : t.a.front(); f3 w = q.r * (q.hw + 1), c = q.p + q.t * (e ? .6f : -.6f); if (onPad(c.x, c.z)) continue; const int n = std::max(2, int(q.hw + 1)), me = int(&t - N.r.data()); for (int k = 0; k < n; k++) { f3 a = c + w * (2.f * k / n - 1), b = c + w * (2.f * (k + 1) / n - 1), m = (a + b) * .5f; if (N.covers(m.x, m.z, m.y, me, .8f) < 0) rails.push_back({V2(a.x, a.z), V2(b.x, b.z), c.y, c.y, 1.1f}); } } // nothing beyond: a wall across the end
   return out; } // bridges, tunnels and steep drops have concrete, everything else a rail that gives way
@@ -30,11 +33,14 @@ constexpr float PEAK_ALPHA_F = .125f, PEAK_ALPHA_R = .115f, PEAK_KAPPA = .10f, R
 constexpr float HAND = .15f; // how much slower than the road the handbrake turns the rear wheels
 constexpr float SPRING_F = 52000, SPRING_R = 50000, BUMP = 3900, REBOUND = 6200, ARB_F = 24000, ARB_R = 17000;
 const CarType CARS[CAR_TYPES] = {
-  {"KUROGANE GT", "3.0 twin-turbo six, four-wheel drive", 0, 0, 1, {}},
-  {"TENRAI V10", "5.2 V10 behind the seats, rear-biased four-wheel drive", 1, 4, 1.12f, {1390, 1.16f, 1.22f, .62f, {.95f, .58f, 2.24f}, 1.30f, 1.30f, .80f, .22f, 1.12f, .55f}},
-  {"MIKAZUKI RS", "2.0 high-revving four, front-biased four-wheel drive", 2, 3, 1.16f, {1240, .70f, 1.13f, .64f, {.90f, .70f, 2.03f}, 1.28f, 1.26f, .77f, .55f, 1.13f, .52f}},
-  {"RAIJIN V8", "6.2 V8, rear-wheel drive", 3, 2, .88f, {1580, 1.12f, 1.10f, .62f, {.92f, .64f, 2.32f}, 1.42f, 1.30f, .78f, 0, 1.19f, .60f}},
-  {"KOBAKO", "0.66 turbo three, a kei car for narrow streets", 4, 5, .97f, {820, .20f, .98f, .66f, {.74f, .85f, 1.70f}, 1.13f, 1.13f, .64f, .50f, 1.14f, .50f}}};
+  {"KUROGANE GT", "3.0 twin-turbo six behind the rear axle, four-wheel drive", 0, ENG_TURBO6, 1, {1420, 1, 1.16f, .62f, {.93f, .65f, 2.11f}, 1.23f, 1.23f, .78f, .32f, 1.11f, .53f}},
+  {"TENRAI V10", "5.2 V10 behind the seats, rear-biased four-wheel drive", 1, ENG_V10, 1.12f, {1390, 1.16f, 1.22f, .62f, {.97f, .58f, 2.26f}, 1.30f, 1.30f, .82f, .22f, 1.12f, .55f}},
+  {"MIKAZUKI RS", "4.0 twin-turbo V8 in a wide estate, four-wheel drive", 2, ENG_V8, 1.10f, {1640, 1.12f, 1.15f, .62f, {.98f, .72f, 2.39f}, 1.45f, 1.45f, .82f, .40f, 1.13f, .57f}},
+  {"RAIJIN V8", "4.4 V8, a sports car on stilts, four-wheel drive", 3, ENG_V8, .92f, {1820, 1.16f, 1.12f, .62f, {1.0f, .77f, 2.34f}, 1.45f, 1.45f, .84f, .34f, 1.14f, .66f}},
+  {"HOKUTO X9", "3.0 straight six, a large and quiet way to travel", 4, ENG_TURBO6, .86f, {1980, 1.02f, 1.06f, .62f, {1.0f, .90f, 2.44f}, 1.51f, 1.51f, .84f, .40f, 1.11f, .74f}},
+  {"SHIRANUI E", "two electric motors, one on each axle", 5, ENG_ELECTRIC, 1, {1780, 1.12f, 1.15f, .62f, {.96f, .71f, 2.42f}, 1.46f, 1.46f, .81f, .42f, 1.13f, .80f}},
+  {"KOBAKO", "0.66 turbo three, a kei car for narrow streets", 6, ENG_KEI3, .97f, {820, .20f, .98f, .66f, {.74f, .85f, 1.70f}, 1.13f, 1.13f, .64f, .50f, 1.14f, .50f}}};
+float motorNote(const Car& c, int type) { return CARS[type].engine == ENG_ELECTRIC ? 600 + 105 * fabsf(c.speed()) : c.rpm * CARS[type].revs; } // an electric motor has one gear and follows the road
 void World::stepCar(Car& c, float dt) {
   f3 up = c.up(), fw = c.fwd(), rt = c.right(), F = V3(0, -G * c.spec.mass, 0), T = V3(0, 0, 0);
   float vf = simd_dot(c.v, fw), sp = simd_length(c.v), av = fabsf(vf), vr = simd_dot(c.v, rt); const bool hb = c.in.handbrake;
@@ -65,6 +71,7 @@ void World::stepCar(Car& c, float dt) {
     const bool slide = hb || fabsf(betaR) > .3f; float vrpm = (slide ? sp : std::max(vf, 0.f)) / Car::R * GEARS[c.gear] * FINAL * 9.5493f; // road-speed rpm, so wheelspin does not trigger shifts; in a slide the gear stays
     if (vrpm > 7350 && c.gear < 6) { c.gear++; c.shiftT = 0.13f; }
     else if (c.gear > 1 && vrpm * GEARS[c.gear - 1] / GEARS[c.gear] < (slide ? 3000 : brk > 0.1f ? 6500 : 4700)) { c.gear--; c.shiftT = 0.09f; } }
+  if (CARS[c.model].engine == ENG_ELECTRIC) c.shiftT = 0; // its gears are only a table of forces: the pull never breaks off
   // Nitrous oxide: more oxygen for as long as the bottle flows, four seconds. It fills again slowly once closed, and an empty one has to recover first.
   const bool flow = c.in.nitro && thr > .4f && !c.nitroDry && !c.reversing && c.gear > 0 && c.clutch > .9f && c.rpm > 2400; c.boost += clampf((flow ? 1.f : 0.f) - c.boost, -6 * dt, 4 * dt);
   if (flow) { c.nitro -= dt / 4; c.nitroT = 2.5f; if (c.nitro <= 0) { c.nitro = 0; c.nitroDry = true; } } else if ((c.nitroT -= dt) <= 0) { c.nitroT = 0; c.nitro = std::min(1.f, c.nitro + dt / 22); if (c.nitro > .3f) c.nitroDry = false; }
@@ -79,7 +86,7 @@ void World::stepCar(Car& c, float dt) {
 
   float comp[4], load[4]; f3 gn[4], grip = V3(0, 0, 0);
   for (int i = 0; i < 4; i++) { Wheel& w = c.wh[i]; f3 hub = c.p + simd_act(c.q, w.local); bool road = false; int rd = -1; float gy = net->ground(hub.x, hub.z, hub.y, &gn[i], &road, &rd); if (i == 0) c.road = rd; if (w.contact) gy = std::min(gy, w.gy + (av * .8f + .8f) * dt); w.gy = gy; // a tyre rolls up an edge, it does not jump onto it
-    w.road = road; float stat = 1420 * G / 4 / (i < 2 ? SPRING_F : SPRING_R); comp[i] = (gy + Car::R - hub.y) * gn[i].y / std::max(0.4f, simd_dot(up, gn[i])) + stat; w.contact = comp[i] > 0; w.cp = hub - up * Car::R; }
+    w.dirt = road && rd >= 0 && net->r[size_t(rd)].dirt; w.road = road && !w.dirt; float stat = 1420 * G / 4 / (i < 2 ? SPRING_F : SPRING_R); comp[i] = (gy + Car::R - hub.y) * gn[i].y / std::max(0.4f, simd_dot(up, gn[i])) + stat; w.contact = comp[i] > 0; w.cp = hub - up * Car::R; }
   for (int i = 0; i < 4; i++) { Wheel& w = c.wh[i]; float K = i < 2 ? SPRING_F : SPRING_R; load[i] = 0;
     if (w.contact) { f3 vp = c.v + simd_cross(c.w, w.cp - c.p); float cv = -simd_dot(vp, gn[i]), arb = (comp[i] - comp[i ^ 1]) * (i < 2 ? ARB_F : ARB_R);
       float f = K * comp[i] + (cv > 0 ? BUMP : REBOUND) * cv + arb; if (comp[i] > 0.17f) f += 260000 * (comp[i] - 0.17f); load[i] = clampf(f * ms, 0, 26000 * ms); }
@@ -96,10 +103,10 @@ void World::stepCar(Car& c, float dt) {
       w.lag += dt * (-vy - fabsf(vx) * w.lag) / (RELAX + fabsf(vx) * dt); w.lag = clampf(w.lag, -1.6f, 1.6f); float ta = lerpf(-vy / std::max(fabsf(vx), 3.5f), w.lag, smooth01(3, 8, av)); // the tread needs a little distance to build side force
       if (c.assist > 0 && drive * w.omega > 0 && fabsf(sx) > .11f && !hb) drive *= clampf(1 - (fabsf(sx) - .11f) * 8, .05f, 1);           // traction control
       if (c.abs && bt > 0 && sx < 0 && !(hb && !front)) { const float turn = std::min(1.f, std::max(fabsf(ta) / PEAK_ALPHA_F, fabsf(c.steer) * smooth01(3, 9, av))), slip = lerpf(.075f, .032f, turn); bt *= clampf(1 - (-sx - slip) * 16 * clampf(av / 14, .25f, 1), 0, 1); } // anti-lock brakes hold each wheel just below its peak, and further below it in a bend: what is not spent on braking steers the car
-      const float Fz0 = c.spec.mass * G / 4; float mu = c.spec.grip * (1.10f - .10f * wetness) * (w.road ? 1.f : .66f) * clampf(1.05f - .085f * load[i] / Fz0, .72f, 1.03f) * (front ? 1.0f : 1.055f);
+      const float Fz0 = c.spec.mass * G / 4; float mu = c.spec.grip * (1.10f - .10f * wetness) * (w.road ? 1.f : w.dirt ? .80f : .66f) * clampf(1.05f - .085f * load[i] / Fz0, .72f, 1.03f) * (front ? 1.0f : 1.055f);
       float nx = sx / PEAK_KAPPA, ny = ta / (front ? PEAK_ALPHA_F : PEAK_ALPHA_R), s = sqrtf(nx * nx + ny * ny) + 1e-5f, D = mu * load[i], m = D * tyreCurve(s) / s; fx = m * nx * (sx < 0 && !hb ? lerpf(1, c.spec.brake, brk) : 1); fy = m * ny;
       if (fabsf(vx) < 3.5f && fabsf(vy) < 3.5f) { float hold = clampf(-vy * c.spec.mass * 6, -D, D); fy = lerpf(hold, fy, smooth01(2, 3.5f, fabsf(vx))); } // static friction at crawling speed
-      if (!w.road) fx -= clampf(vx * 40, -1, 1) * load[i] * .035f; // soft ground drags
+      if (!w.road) fx -= clampf(vx * 40, -1, 1) * load[i] * (w.dirt ? .012f : .035f); // soft ground drags
       w.slip = clampf((s - 1.05f) * .55f, 0, 1) * std::min(1.f, sp / 6 + fabsf(w.omega * Car::R) / 12); w.slipAngle = ta;
       f3 f = n * load[i] + wf * fx + wr2 * fy; F += f; grip += wf * fx + wr2 * fy; f3 lever = w.cp - c.p; T += simd_cross(lever, n * load[i] + wf * fx) + simd_cross(lever + up * (Car::COM * 0.30f), wr2 * fy);
     } else { w.slip = 0; w.lag = 0; }
@@ -231,7 +238,8 @@ float World::clearOf(const Car& c, const Track& t, float s, float dir, float d, 
   auto look = [&](const Track::Hit& h, float a, f2 o, f2 ax, f2 half) { const f2 q = o - V2(h.p.x, h.p.z), al = simd_normalize(V2(h.t.x, h.t.z)) * dir, rt = V2(-al.y, al.x), az = V2(-ax.y, ax.x); const float along = simd_dot(q, al), lat = simd_dot(q, rt), ex = fabsf(simd_dot(ax, rt)) * half.x + fabsf(simd_dot(az, rt)) * half.y, ea = fabsf(simd_dot(ax, al)) * half.x + fabsf(simd_dot(az, al)) * half.y;
     const float lo = lat - ex - hx - .30f, hi = lat + ex + hx + .30f; room = h.hw - hx - .15f; if (fabsf(along) > ea + 1.6f || ((lo > room || hi < -room) && (d <= lo || d >= hi)) || n >= 96) return false; B[n++] = {lo, hi, a - ea - hz - 1.2f}; return true; };
   for (float a = from; a <= to; a += 3) { float at = s + a * dir; if (t.closed) at = fmodf(at + 2 * t.length, t.length); else if (at < 0 || at > t.length) continue; const auto h = t.sample(at); const float y = h.p.y;
-    nearby(h.p.x, h.p.z, [&](const Collider& o) { if (o.stuff != ARM && o.y1 > y + .35f && o.y0 < y + 1.4f) look(h, a, o.c, o.ax, o.h); }); // for barriers of level crossings it waits, see `gates`
+    const f3 l = h.p + norm(simd_cross(h.t * dir, V3(0, 1, 0))) * d; auto see = [&](const Collider& o) { if (o.stuff != ARM && o.y1 > y + .35f && o.y0 < y + 1.4f) look(h, a, o.c, o.ax, o.h); }; // for barriers of level crossings it waits, see `gates`
+    nearby(l.x, l.z, see); if (cellOf(l.x, l.z) != cellOf(h.p.x, h.p.z)) nearby(h.p.x, h.p.z, see); // a cell knows what lies up to 3 m outside it: too little from the middle of a wide road
     for (auto& o : cars) if (o.parked && o.lane < 0 && &o != &c && fabsf(o.p.y - y) < 2 && simd_distance(o.p, h.p) < 9) { const f3 r = o.right(); wreck |= look(h, a, V2(o.p.x, o.p.z), simd_normalize(V2(r.x, r.z)), V2(o.spec.half.x, o.spec.half.z)); } }
   if (near) { *near = 1e9f; for (int k = 0; k < n; k++) if (d + c.laneOff > B[k].lo && d + c.laneOff < B[k].hi && B[k].stop > 0) *near = std::min(*near, B[k].stop); }
   float go = d;
@@ -254,7 +262,7 @@ void World::drive(Car& c, float dt) { // traffic keeps its lane and its distance
       float stop, near; c.laneShift = clearOf(c, t, c.laneS, dir, c.laneD, -c.spec.half.z - 1, 9 + c.laneNow * 1.9f, &stop, &near); if (near < 60) c.laneWant = std::min(c.laneWant, std::max(2.f, near / (fabsf(c.laneShift - c.laneOff) / 1.3f + .8f))); // slow enough to be across in time
       if (stop < 60) stopIn(stop); if (fabsf(c.laneShift) > .3f && c.laneD + c.laneShift > -c.spec.half.x - .35f && fabsf(c.laneOff) < .35f && !t.oneway) { // it takes some of the other lane: whoever comes the other way goes first
         bool wait = false; for (auto& o : cars) { if (&o == &c || (o.parked && o.lane < 0)) continue; const f3 d = o.p - c.p; const float a = simd_dot(d, f), l = simd_dot(d, r); wait |= a > 0 && a < 30 + 3 * simd_length(o.v) && l > -1 && l < 6 && fabsf(d.y) < 3 && simd_dot(o.v, f) < -1; }
-        if (wait && c.waited < 9) { float free = 0; while (free < 40) { float st; if (clearOf(c, t, c.laneS, dir, c.laneD, free, free + 3, &st) != 0) break; free += 3; } c.laneShift = 0; stopIn(free - c.spec.half.z - 3); c.waited += 24 * dt; } } else c.waited = 0;
+        if (wait && c.waited < 9) { float free = 0; while (free < 40) { float st; if (clearOf(c, t, c.laneS, dir, c.laneD, free, free + 3, &st) != 0) break; free += 3; } c.laneShift = 0; stopIn(std::max(free - c.spec.half.z - 3, 0.f)); /* also when it has already begun to pull out */ c.waited += 24 * dt; } } else c.waited = 0;
       if (c.laneShift - c.laneOff > .45f) sign = 2; else if (c.laneShift - c.laneOff < -.45f) sign = 1;
       if (left < 14 + c.laneNow * 3.2f) if (const Turn T = turnAt(c, e); !T.lost && T.side) sign = T.side; }
     if (sign) { c.signal = sign; c.signalT = 1.3f; } else if ((c.signalT -= 24 * dt) <= 0) c.signal = 0;

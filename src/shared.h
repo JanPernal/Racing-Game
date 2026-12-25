@@ -21,6 +21,8 @@ enum Mat : uint {
   M_CURTAIN, M_SNOW, M_SAND, M_STONE, M_THATCH, M_SHOJI, M_FALLS, M_RUST, M_BALLAST, M_COUNT  // tools/make_assets.py writes these numbers
 };
 
+// What a triangle of a car is: the parameter of M_CARBODY, and with 64 added that of M_TRIM for the inside. tools/cars/kit.py writes these numbers.
+enum Part : uint { P_PAINT, P_GLASS, P_TINT, P_LENS, P_REDLENS, P_BLACK, P_CHROME, P_PLASTIC, P_CARBON, P_BULB, P_DRL, P_TAIL, P_BRAKE, P_BLINK, P_BOWL, P_PLATE, P_ENAMEL, P_UNDER, P_SEAL, P_REVERSE, P_HONEY, P_LEATHER, P_SUEDE, P_CLOTH, P_CARPET, P_WOOD, P_BRUSHED, P_SCREEN, P_DIALS, P_STITCH, P_HEAD, P_AMBIENT, P_BELT, P_SOFT, P_TYRE, P_RIM, P_DISC, P_CALIPER, P_WIPER };
 // 32 bytes. mat: low 8 bits material, high 24 bits a per-object parameter (seed / intensity / sizes).
 // Layers of the surface pictures. The first eight have fixed jobs in the shaders; tools/make_surfaces.py writes all but 3, 4, 6 and 7, which are drawn at launch. M_SCAN's parameter is one of these.
 enum Layer : uint { L_TRACK, L_PAVING, L_CONCRETE, L_TILE, L_METAL, L_SMUDGE, L_NOISE, L_WAVES, L_ASPHALT, L_OLDROAD, L_CEDAR, L_SAKURA, L_ZELKOVA, L_CLIFF, L_MOSSROCK, L_LITTER, L_GRASS, L_PLASTER, L_SHUTTER, L_SHEET, L_LEAVES, L_BARRIER, L_AIRCON, L_FERN, L_POLE, L_POLEBITS, L_BOULDER, L_SPRIG, L_LAMP, L_CABINET, L_MANHOLE, L_COUNT };
@@ -39,7 +41,7 @@ struct Instance {
   uint indexOffset;
   uint flags;
   float headlights;
-  float spin;            // wheel angular speed, for blur
+  float spin;            // a wheel: minus its angular speed, for blur; the player's body: 2 + turn signals
 };
 
 // A placed tree, house or piece of furniture. The model's +z axis points along (s, 0, c).

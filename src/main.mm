@@ -135,7 +135,7 @@ static int pads(float T) { // --pads: first an imaginary controller, to see that
 #include <mutex>
 // Everyday traffic by itself for two minutes on every road of the towns: nobody may drive through what is parked there, and nobody may stand still for ever.
 static int commute(Scene* s) {
-  std::vector<int> roads; for (int i = 0; i < int(s->net.r.size()); i++) { auto& t = s->net.r[size_t(i)]; if (t.drivable() && t.kind != RAMP && t.kind != RING && t.length > 40) roads.push_back(i); }
+  std::vector<int> roads; for (int i = 0; i < int(s->net.r.size()); i++) { auto& t = s->net.r[size_t(i)]; if (t.drivable() && !t.dirt && t.kind != RAMP && t.kind != RING && t.length > 40) roads.push_back(i); }
   __block int through = 0, stuck = 0, signals = 0, lost = 0; __block float shifted = 0; std::mutex mm; std::mutex* mu = &mm; const int JOBS = 12, N = 45; const std::vector<int>* R = &roads;
   dispatch_apply(JOBS, dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^(size_t job) { World W = s->world; W.cars.clear(); W.haltsOf.assign(s->net.r.size(), {}); for (size_t i = 0; i < W.halts.size(); i++) W.haltsOf[size_t(W.halts[i].road)].push_back(int(i)); Rng g(77 + job); static const f3 HALF[5] = {{.9f, .75f, 2.2f}, {.92f, .85f, 2.35f}, {.75f, .8f, 1.7f}, {1.05f, 1.2f, 3.5f}, {1.25f, 1.25f, 5.3f}};
     for (int k = 0; k < N; k++) { Car c; c.parked = true; c.spec.half = HALF[k % 9 == 8 ? 4 : k % 4]; c.laneTop = 12 * g.r(.8f, 1.1f); const int road = (*R)[(job * N + size_t(k)) * 7 % R->size()]; auto& t = s->net.r[size_t(road)]; W.cars.push_back(c); W.spawn(W.cars.back(), road, g.r(12, t.length - 12), uint32_t(g.i(1, 1 << 28))); }

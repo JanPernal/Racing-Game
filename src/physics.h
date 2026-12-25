@@ -8,7 +8,7 @@ struct Gate { f3 p, in; bool closed; }; // one barrier: where it stands and whic
 struct Collider { f2 c, ax, h; float y0, y1, bounce; float strength = 0; uint8_t stuff = SOLID; bool gone = false; int prop = -1; };  // vertical prism: centre, unit x axis, half extents (xz), y range
 // Every tree comes down if hit hard enough, the thicker its trunk the harder: from about 18 km/h for a sapling to 50 km/h for an old giant. trunk: half width of each kind at full size; foot: where it meets the ground, along the model's x.
 struct TreeKind { const char* name; float trunk, foot = 0; };
-constexpr TreeKind TREES[] = {{"camphor", .62f}, {"cedar", .42f}, {"beech", .40f}, {"snowfir0", .36f}, {"snowfir1", .22f}, {"windpine", .32f, -.7f}, {"dwarfpine", .14f}, {"pine", .30f}, {"deadtree", .30f}, {"cherry", .26f}, {"coconut", .24f}, {"ginkgo", .22f}, {"maple", .20f}, {"fanpalm", .20f}, {"garden", .18f}, {"topiary", .18f}, {"treefern", .16f}, {"banana", .14f}, {"bamboo", .35f}};
+constexpr TreeKind TREES[] = {{"camphor", .62f}, {"cedar", .42f}, {"beech", .40f}, {"birch", .18f}, {"snowfir0", .36f}, {"snowfir1", .22f}, {"windpine", .32f, -.7f}, {"dwarfpine", .14f}, {"pine", .30f}, {"deadtree", .30f}, {"cherry", .26f}, {"coconut", .24f}, {"ginkgo", .22f}, {"maple", .20f}, {"fanpalm", .20f}, {"garden", .18f}, {"topiary", .18f}, {"treefern", .16f}, {"banana", .14f}, {"bamboo", .35f}};
 inline Collider treeCollider(const char* model, f3 at, float scale, float c = 1, float s = 0) { float r = .22f, x = 0; for (auto& k : TREES) if (strstr(model, k.name)) { r = k.trunk; x = k.foot; break; } r *= scale; x *= scale; // c, s: the turn it was put down with
   const float need = strstr(model, "bamboo") ? 4.f : clampf(5 + (r - .12f) * 20, 5, 14); return {V2(at.x + c * x, at.z - s * x), V2(1, 0), V2(r, r), at.y - 1, at.y + 5, .2f, need, WOODY}; } // a clump of bamboo bends however wide it is
 // Guard rails, walls and fences: a chain of thin two-sided segments. Contact normals come from the chain, never from segment ends.
@@ -17,11 +17,11 @@ struct Break { int index, prop; bool rail; uint8_t stuff; f3 p, v, n; float spee
 // Wreckage: tumbles, comes to rest and is taken away. A tree turns about its foot instead.
 struct Piece { f3 p{0,0,0}, v{0,0,0}, w{0,0,0}; simd_quatf q = simd_quaternion(0.f, V3(0,1,0)); f3 half{.1f,.1f,.1f}; float life = 5, scale = 1; int model = 0; f3 color{1,1,1}; bool tree = false, rest = false; float lean = 0, fall = 0, yaw = 0; f3 axis{1,0,0}; float drop = 0; uint32_t id = 0; };  // drop: how far the origin of its picture lies below p
 struct Controls { float steer = 0, throttle = 0, brake = 0; bool handbrake = false, nitro = false; };
-struct Wheel { float gy = 1e9f; /* the ground it last stood on */ f3 local; float omega = 0, angle = 0, steer = 0, comp = 0, load = 0, slip = 0, slipAngle = 0, lag = 0; bool contact = false, road = true; f3 cp{0,0,0}; };
+struct Wheel { float gy = 1e9f; /* the ground it last stood on */ f3 local; float omega = 0, angle = 0, steer = 0, comp = 0, load = 0, slip = 0, slipAngle = 0, lag = 0; bool contact = false, road = true, dirt = false; f3 cp{0,0,0}; };
 struct CarSpec { float mass = 1420, power = 1, grip = 1.16f, steerLock = 0.62f; f3 half = {0.92f, 0.62f, 2.24f}; float wbF = 1.33f, wbR = 1.32f, track = .79f, driveF = .32f, brake = 1.11f, drag = .53f; }; // axle positions ahead of and behind the centre, half track, front share of the engine torque; brake: how much more the tyres hold under braking than otherwise; drag: air resistance, N per (m/s)²
 // The cars to choose from. `model` is the body shape, `revs` scales the engine note to that engine's own range.
 struct CarType { const char* name; const char* about; int model, engine; float revs; CarSpec spec; };
-constexpr int CAR_TYPES = 5, CAR_MODELS = 4, KEI_MODEL = 4; extern const CarType CARS[CAR_TYPES];
+constexpr int CAR_TYPES = 7, KEI_MODEL = 6; /* the last one; the others make up the racing grid */ extern const CarType CARS[CAR_TYPES];
 struct Car {
   CarSpec spec; f3 p{0,0,0}, v{0,0,0}, w{0,0,0}; simd_quatf q = simd_quaternion(0.f, V3(0,1,0));
   Wheel wh[4]; Controls in; float steer = 0, rpm = 1000, shiftT = 0, engineLoad = 0; int gear = 1; int assist = 1; bool reversing = false, braking = false; // assist 0: simulation, 1: sport, 2: full
@@ -43,6 +43,7 @@ struct Car {
 struct Cone { f3 p{0,0,0}, v{0,0,0}, w{0,0,0}; simd_quatf q = simd_quaternion(0.f, V3(0,1,0)); bool awake = false; int hint = -1; };
 struct Halt { int road; float s; int dir; int phase; bool side; }; // stop line of a traffic light: for whoever drives in direction dir along `road`; side: on the smaller road
 inline int lightAt(int phase, bool side, float t) { float u = fmodf(t + float(phase) * 3.25f, 26); if (u < 0) u += 26; if (side) u = fmodf(u + 12.5f, 26); return u < (side ? 9.f : 10.f) ? 2 : u < (side ? 12.f : 12.5f) - .5f ? 1 : 0; } // 2 green, 1 amber, 0 red; the shader has the same table
+float motorNote(const Car& c, int type); // what its engine is heard to turn at
 struct World {
   float now = 0; std::vector<Halt> halts; std::vector<std::vector<int>> haltsOf; std::vector<Gate> gates; // now: the clock of the traffic lights; gates: the barriers of the level crossings
   struct Turn { int to, dir; float s; int side; bool lost; }; Turn turnAt(const Car& c, int e) const; float clearOf(const Car& c, const Track& t, float s, float dir, float d, float from, float to, float* stop, float* near = nullptr) const; void leave(Car& c, int e); void spawn(Car& c, int road, float s, uint32_t seed);

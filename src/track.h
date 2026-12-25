@@ -8,9 +8,9 @@ enum Biome : uint8_t { B_CITY, B_MODERN, B_SUBURB, B_COAST, B_NATURE, B_TRAD, B_
 struct TrackSample { float tilt = 0; /* how much the surface rises per metre to the right */ f3 p, t, r; float s, k, hw; bool elevated, tunnel; bool rail[2]; uint8_t zone = B_SUBURB; bool guard[2] = {false, false}; float walk = 0; };  // k: signed curvature (+ = right); rail[0] left, [1] right; guard: a barrier there never gives way; walk: width of the pavement
 struct Gap { float s, half; int side; };  // opening in the kerb and barriers for a junction; side 0 = both
 enum RoadKind : uint8_t { AUTOBAHN, HIGHWAY, MAIN, SMALL, RAMP, RING, RAIL, RIVER };
-struct RoadEnd { enum Type : int { NONE, TEE, BUTT, MERGE, LEAD, DEAD, STOP, OPEN }; int type = NONE, host = -1; float s = 0; }; // what the first and last sample join: at length s of track `host`
+struct RoadEnd { enum Type : int { NONE, TEE, BUTT, MERGE, LEAD, DEAD, STOP, OPEN }; int type = NONE, host = -1; float s = 0; bool wedge = false; float out[17] = {}, top[17] = {}; }; // wedge: where the other road's edge runs at an angle or in a curve, the gap up to it is paved: how far past the end it reaches at 17 points from left to right, and its height there. What the first and last sample join: at length s of track `host`
 struct Track {
-  std::vector<TrackSample> a; float length = 0; bool closed = true; RoadKind kind = MAIN; std::string name; std::vector<Gap> gaps; bool oneway = false; int twin = -1; RoadEnd end[2]; // twin: the other carriageway; one-way roads run in the direction of their samples
+  std::vector<TrackSample> a; float length = 0; bool closed = true; RoadKind kind = MAIN; std::string name; std::vector<Gap> gaps; bool oneway = false, dirt = false; int twin = -1; RoadEnd end[2]; // twin: the other carriageway; one-way roads run in the direction of their samples; dirt: an unpaved path, two wheel tracks in the grass
   static constexpr float CURB = 0.14f;
   void build(const std::vector<f3>& cp, bool loop, float halfWidth, int smooth);
   bool fast() const { return kind == AUTOBAHN || kind == HIGHWAY; } bool street() const { return kind == MAIN || kind == SMALL || kind == RING; } bool drivable() const { return kind < RAIL; }
@@ -54,6 +54,7 @@ struct Net {
   float ceiling(float x, float z, float y) const; // underside of the lowest garage floor above a point, 1e9 in the open
   struct Near { int road = -1; Track::Hit h; float dist = 1e9f; };
   Near nearest(float x, float z, float y = -1e9f, bool rails = false) const;  // closest road of all, any distance; rails: railways and rivers count too
+  bool wedge(const Track& t, int e, float x, float z, float m, float& y) const; // whether a point lies on the paved wedge at an end of a street, and its height there
   int covers(float x, float z, float y, int self = -1, float margin = 0, bool rails = false) const; // road (other than self) whose asphalt lies here, or -1; rails: railways instead
   void index();  // rebuild the lookup grids after changing r
   float clearance(float x, float z) const { return nearest(x, z).dist; }

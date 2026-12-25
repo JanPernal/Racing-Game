@@ -3,7 +3,7 @@
 #pragma once
 #include <atomic>
 #include <memory>
-enum EngineKind { ENG_TURBO6, ENG_FLAT4, ENG_V8, ENG_HIGH4, ENG_V10, ENG_KEI3, ENG_DIESEL, ENG_KINDS };
+enum EngineKind { ENG_TURBO6, ENG_FLAT4, ENG_V8, ENG_HIGH4, ENG_V10, ENG_KEI3, ENG_DIESEL, ENG_ELECTRIC, ENG_KINDS };
 struct RivalVoice { std::atomic<float> rpm{900}, load{0}, vol{0}, pan{0}; std::atomic<int> kind{0}; };  // rpm already carries the Doppler shift
 struct AudioParams {
   std::atomic<int> kind{ENG_TURBO6}; std::atomic<float> rpm{900}, load{0}, speed{0}, slip{0}, scrape{0}, rush{0}; // rush: extra wind and road noise at speed

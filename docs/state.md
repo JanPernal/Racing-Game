@@ -13,7 +13,7 @@ The app is self-contained and runs from any drive. Only the settings (a small te
 
 Default controls: the table in [README](../README.md). `src/controls.*` holds them: the window code of each system only reports codes (`Devices::key`, `set`, `stick`, `move`), and `Devices::read` turns them into `Input` with the player's bindings and dead zones. Menu navigation is fixed.
 F9 shows debug views. The Mac reads every controller through Game Controller and shakes it through Core Haptics; Windows uses XInput for Xbox and Raw Input with `readSony` for PlayStation controllers (no vibration there).
-The title screen offers Shuto Circuit (3 laps), Bayshore Expressway (1 lap), free roam, the garage (5 cars, 8 paints), the map and settings.
+The title screen offers Shuto Circuit (3 laps), Bayshore Expressway (1 lap), free roam, the garage (7 cars, 8 paints), the map and settings.
 
 ## Layout
 
@@ -23,7 +23,7 @@ The title screen offers Shuto Circuit (3 laps), Bayshore Expressway (1 lap), fre
 - Computer drivers never break guard rails (`World::smash`) and slow down when they run wide (`aiDrive`).
 - Arrows on the road: `nav.cpp` `ahead()` plans the speed for the bends, closed crossings and slower cars ahead from the car's real brakes; `life.cpp` draws them. They know nothing of red traffic lights. Setting `road_arrows`.
 - Sense of speed: settings `speed_shake`, `speed_blur`, `speed_view`, `speed_wind`.
-- `CARS` in `physics.cpp`: every car's name, body, engine note, weight, wheelbase and drive split. Bodies: `bodySdf` in `models.cpp`, look: `otherBody` in `1_common.metal`.
+- `CARS` in `physics.cpp`: every car's name, body, engine note, weight, wheelbase and drive split. Their models: see Cars.
 - `src/track.cpp`: loads the map file (roads, land, regions) and works out rails, road ends and the ground under a wheel.
 - `src/world.cpp` (land, roads, bridges, water, rail lines), `src/places.cpp` (buildings, plants, furniture, landmarks), both on `builder.h`; `src/life.cpp` (traffic, trains, level crossings, turbines); `models.cpp`, `atlas.mm`: cars, signs. `scene.cpp` loads models,
   splits the world into clusters and sorts placed props into tiles.
@@ -67,7 +67,7 @@ Dynamic resolution reacts to missed refreshes, not GPU timestamps. Timestamps in
 
 ## Open world
 
-- 370,000 props are drawn instanced with up to three levels of detail. Only props near the camera (at most 700) take part in ray tracing.
+- 530,000 props are drawn instanced with up to three levels of detail. Only props near the camera (at most 700) take part in ray tracing.
 - Leaves are cut out in `gFSLeaf`; rays still see whole cards.
 - Rain cover is a 1024 m map that wraps around and traces only the strips that come into view.
 - Baked light: a fine probe grid in the city, a coarse one that follows the terrain (and the road inside the tunnel) elsewhere.
@@ -78,6 +78,22 @@ Dynamic resolution reacts to missed refreshes, not GPU timestamps. Timestamps in
 - Car parks (`Scene::carParks`): `siteCarParks()` in `places.cpp` finds the sites and levels the land before the mesh is built, `carPark()` builds floors, ramps and stalls. One lot with a basement before the shopping centre, three garages with 3 or 4 floors up, two of them with a basement. Floors are `Net::paved` entries with a slope (`g`): `deck` has others above or below it, `pit` lies under the land, which `Ground::terrain()` cuts open above it. `Net::ground` gives the highest floor not above the asker, so always ask with the height you are at; `Net::ceiling` gives the underside of the next one. `Game::indoors` keeps the outside cameras on the car's own floor, in replays too.
 - Level crossings: the barriers stand square to the road, as far back as every part of them, raised or lowered, needs to clear the trains (at least 2 m of air). An arm is not a placed prop: its collider (`Crossing::arm`) lies far above the world while the arm is up, its break has `Stuff` ARM and an id below -1 (`Scene::armId`), `snapped` hides it.
 - Traffic follows its lane without tyre physics until something hits it, then it becomes a free body. `World::clearOf` finds how far aside it must keep to pass parked cars and wrecks; it slows down to be across in time, lets oncoming cars go first, and stops where there is no way past. `turnAt` knows the next turn before the car gets there, so it signals (`Car::signal`, 1 left, 2 right; `Game::winks`).
+
+- Unpaved paths: roads whose name ends in " Path" (`Track::dirt`), 34 of them, 15 km, in the woods, the old town and the hills (`wild` in `net.connect`). `road()` in `world.cpp` draws them as terrain (`M_TERRAIN` with 8 added to its parameter) with two wheel tracks and a grass strip. Grip is .80 of the road's, no traffic starts there, routes avoid them, both maps draw them brown.
+- `World::nearby` knows what lies up to 3 m outside a cell of its grid. Whoever looks further has to ask at more than one point.
+
+## Districts
+
+`places.cpp` decides by region and place which style a street has (`style()`): modern, brick terraces, Japanese suburb, fishing village, villas, old town, farms. Each house of the pack `homes` gets a plot of its own (`home()`, `plot()`): fence, drive, garden and what belongs to that style. `tint()` keeps the colours of a district to one main colour (60%), a second (30%) and an accent (10%). `fresh()` prevents the same house nearby, `shop()` keeps shops of one kind apart and beach bars at the sea.
+A house family has 5 or 6 variants (letters a to f): mirrored, one storey more or less, other porch, roof or windows.
+
+## Cars
+
+`tools/cars/<car>.py` describes a car as a distance field with drawn outlines for windows, lamps and gaps; `kit.py` turns it into a mesh with three detail levels, `cabin.py` furnishes the inside. `tools/cars/build.py [names]` (Blender's Python, no Blender) writes `assets/cars.nsm` and `assets/cars.txt`; the text file holds the seat, dashboard, axles and wheels of each car, read by `scene.cpp`. `look.py` renders one.
+
+- A car faces -z in the game and +z in `tools/cars`, where x still points to its right: pictures on displays run from right to left there.
+- `Part` in `shared.h` numbers the materials, `carPart()` in `1_common.metal` draws them. The body needs its real size in `CARS` (`physics.cpp`).
+- The makes are invented: no badge or name of a real one. The pictures they were drawn after are not in the repository.
 
 ## Light, wreckage and film
 
@@ -141,6 +157,17 @@ DirectX 12 with ray tracing, the same picture as here, and a basic version on Di
 - Reflections (setting "ray traced"): every second pixel per frame, cars every pixel; `temporal` fills the gaps (alpha -1 in `reflRaw`).
 - Tried on the big map and dropped, no measurable gain: thinning distant trees (0.7M triangles fewer), drawing only the painted marks in view, 48 or 96 hiding buildings. The G-buffer has no single expensive group: buildings, props, leaves and cars cost about the same each.
 - `--bench` also prints simulation and encoding time, triangles per detail level and how many boxes buildings hid. The chip has no fan: compare versions by alternating runs, never one after the other.
+
+## Status, 2026-12-25 (seven modelled cars, districts, nature)
+
+- New: seven cars with full interiors, working mirrors and three levels of detail (`tools/cars`, 10 MB in all), 114 houses in families of one style (`tools/world/homes.py`), plots with gardens, 96 new trees, plants and rocks, 34 unpaved paths without traffic. Colours follow one palette per district (see Districts).
+- `--check`: 0 of 223,005 road samples blocked, 0 sudden stops, 540 traffic cars for two minutes without a collision or a standstill (5 left the map), all four garages driven through.
+- Junctions: the twist of a mouth was applied twice (219 of 1,221 had an edge step above 20 cm, now none), two streets ended up to 1.2 m above the road they join (`fine()` in `mapfile.py`), and the gap between the square end of a street and an edge that runs at an angle or in a curve is paved. One table per street end (`RoadEnd::wedge`) serves drawing, ground, rails and placing: of 24,206 points at 237 ends all count as road, 91 differ from the drawn surface by more than 6 cm, 20 cm at worst. In a tight bend the inner edge of a road runs backwards, so its normals come from the track, not from the corners.
+- `--bench` against the version before, alternated: city at night 19.0 and 25.7 ms with and without the dashcam look (before 18.9 and 25.5), cockpit 24.4 (26.1), beach 23.2 (23.8), temples 28.0 (27.2), garden city 23.0 (22.2). The old forest costs more, 34.8 against 28.7 ms, because about 0.8 instead of 0.46 million far triangles are drawn; once the chip is warm both settle at 35 to 37 ms.
+- Passed: the four tests in both builds, `--soak`, `--pads`, Metal API validation in a cockpit scene, the Windows cross-build and the HLSL translation. Two independent reviews were worked in; the last rewrite of the wedge came after the second and was only measured as above.
+- The mesh changed and `assets/baked/world.nsl` was baked again. `assets/windows/art.zip` and the reference pictures are new; `assets/windows/light.nsl` is not: that needs a Windows PC.
+- Known: the traffic's vans, taxis and lorries are still the old, simpler models. The third level of the V10 is uneven at nose and tail, and at that level no car has brake or indicator lamps. A saved choice of the KOBAKO now selects the HOKUTO X9, because cars were added before it.
+- Not tested: driving by a person, a real controller, sound by ear (new: the electric car), the simple renderer's picture, Windows on a real PC.
 
 ## Status, 2026-12-25 (levels, garages, considerate traffic)
 

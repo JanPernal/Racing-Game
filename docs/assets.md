@@ -41,11 +41,9 @@ The world builder picks models by *kind*, *tags* and footprint, so the numbers g
 | METAL, GALV, VPAINT, RUST (0 flat, 1 corrugated) | METAL: glow | painted metal, galvanised steel, gloss paint, rusted steel |
 | GLASS, EMISSIVE (par = brightness 10–120, vertex colour), LAMP | | clear dark pane, light source |
 | SIGN | brightness 20–60 | picture from the sign atlas: `uv=sign_uv(kind, i)` with kind 0 vertical neon 1:4 (16), 1 horizontal 4:1 (16), 2 billboard 1:1 (4), 3 road sign 2:1 (4) |
-| BARK, LEAF (0 plain, 1 needles, 3 leaf cluster, 4/5 far silhouettes) | | plants, see `cedar`, `broad` in tools/make_assets.py |
+| BARK, LEAF (0 plain, 1 needles, 3 leaf cluster; far silhouettes cut out of one card: 4 conifer, 5 broad crown, 6 pine) | | plants, see `cedar`, `broad` in tools/make_assets.py |
 | ROCK, SAND, SNOW, BALLAST, WATER, FALLS (uv.y runs down the fall in metres) | | nature |
 | RUBBER, PLASTIC, SIDEWALK, SCAN (layer) | | |
-
-CURTAIN, SNOW, SAND, STONE, THATCH, SHOJI, FALLS, RUST and BALLAST look plain grey until the materials agent finishes them; the showroom app is updated as soon as they work.
 
 Useful parts in tools/make_assets.py (`A.window`, `A.window_flat`, `A.walls`, `A.roof`, `A.gable`, `A.slab`, `A.vehicle`…) may be used, not edited. tools/world/kit.py is shared: do not edit it either.
 Look at your work: build, render from several sides by day and by night, all three detail levels, and correct what looks wrong or toy-like before you report.

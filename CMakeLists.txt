@@ -43,7 +43,7 @@ set(RES ${SHADERS} ${CMAKE_SOURCE_DIR}/src/shared.h)
 set_source_files_properties(${RES} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/shaders HEADER_FILE_ONLY ON)
 set(MAPFILE ${CMAKE_SOURCE_DIR}/assets/map/map.bin) # written by tools/world/mapfile.py
 set_source_files_properties(${MAPFILE} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/map HEADER_FILE_ONLY ON)
-set(MODELS ${CMAKE_SOURCE_DIR}/assets/models.nsm)
+set(MODELS ${CMAKE_SOURCE_DIR}/assets/models.nsm ${CMAKE_SOURCE_DIR}/assets/cars.nsm ${CMAKE_SOURCE_DIR}/assets/cars.txt) # the cars are written by tools/cars/build.py
 set_source_files_properties(${MODELS} PROPERTIES MACOSX_PACKAGE_LOCATION Resources HEADER_FILE_ONLY ON)
 file(GLOB PICTURES ${CMAKE_SOURCE_DIR}/assets/surfaces/*.jpg)
 set_source_files_properties(${PICTURES} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/surfaces HEADER_FILE_ONLY ON)
@@ -98,7 +98,7 @@ if(NS_STREAMLINE)
   target_include_directories(streamline_check SYSTEM PRIVATE ${NS_STREAMLINE}/include)
   target_include_directories(streamline_check PRIVATE src)
 endif()
-add_custom_target(data ALL COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_SOURCE_DIR}/shaders/basic.hlsl ${CMAKE_SOURCE_DIR}/shaders/windows.hlsl ${CMAKE_SOURCE_DIR}/assets/models.nsm ${DATA} COMMAND ${CMAKE_COMMAND} -E make_directory ${DATA}/surfaces COMMAND ${CMAKE_COMMAND} -E copy_if_different ${PICTURES} ${DATA}/surfaces ${COPYBAKED} COMMAND ${CMAKE_COMMAND} -E copy_if_different ${NS_LICENCE} ${DATA} COMMAND ${CMAKE_COMMAND} -E copy_if_different ${NS_DXCOMPILER} ${CMAKE_BINARY_DIR} COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_SOURCE_DIR}/assets/map/map.bin ${DATA}/map COMMAND ${CMAKE_COMMAND} -E copy_if_different ${PACKS} ${DATA}/packs ${COPYNVIDIA} DEPENDS ${DATA}/art.bin ${DATA}/game.hlsl VERBATIM)
+add_custom_target(data ALL COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_SOURCE_DIR}/shaders/basic.hlsl ${CMAKE_SOURCE_DIR}/shaders/windows.hlsl ${CMAKE_SOURCE_DIR}/assets/models.nsm ${CMAKE_SOURCE_DIR}/assets/cars.nsm ${CMAKE_SOURCE_DIR}/assets/cars.txt ${DATA} COMMAND ${CMAKE_COMMAND} -E make_directory ${DATA}/surfaces COMMAND ${CMAKE_COMMAND} -E copy_if_different ${PICTURES} ${DATA}/surfaces ${COPYBAKED} COMMAND ${CMAKE_COMMAND} -E copy_if_different ${NS_LICENCE} ${DATA} COMMAND ${CMAKE_COMMAND} -E copy_if_different ${NS_DXCOMPILER} ${CMAKE_BINARY_DIR} COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_SOURCE_DIR}/assets/map/map.bin ${DATA}/map COMMAND ${CMAKE_COMMAND} -E copy_if_different ${PACKS} ${DATA}/packs ${COPYNVIDIA} DEPENDS ${DATA}/art.bin ${DATA}/game.hlsl VERBATIM)
 # cmake --build <folder> --target pack: the zip for players
 set(PACK "Neon Shuto Windows")
 add_custom_target(pack COMMAND ${CMAKE_COMMAND} -E rm -rf ${PACK} ${PACK}.zip COMMAND ${CMAKE_COMMAND} -E make_directory ${PACK} COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:NeonShuto> "${CMAKE_SOURCE_DIR}/tools/windows/READ ME.txt" ${NS_DXCOMPILER} ${PACK} COMMAND ${CMAKE_COMMAND} -E copy_directory data ${PACK}/data ${PACKNVIDIA} COMMAND ${CMAKE_COMMAND} -E tar cf ${PACK}.zip --format=zip ${PACK} WORKING_DIRECTORY ${CMAKE_BINARY_DIR} VERBATIM)

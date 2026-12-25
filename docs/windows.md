@@ -76,7 +76,8 @@ Use `cs_6_5`, `vs_6_5` or `ps_6_5` as `game.txt` says. `-Zpr` is required: Metal
 5. `--pace`, `--soak`, `--near` and `--check` exist only on the Mac.
 6. A new release, with the owner's yes.
 7. Written on the Mac, never run here (the C++ passes a syntax check with MinGW, the HLSL was only generated): the mirrors (`gFSMirror`, drawn by `pMirror` in the G-buffer pass; `glimpse()` in `basic.hlsl`), the exposure that ignores a car right in front (it now reads depth and normals, textures 1 and 2) and the new dials in the cars. Look at `--cam 6` with a car behind, with every value of `mirrors`. Also the indicators on the car body, the motion of waterfalls, and all of the new input in `main_win.cpp`: XInput and PlayStation controllers side by side (the one last pressed counts), number pad and shift keys, mouse buttons let go outside the window. Also the dashcam look (setting `dashcam`; `dashcam()` in `5_post.metal`, which reads the half-size picture at texture 3 of `finalFS`, and the short one in `basic.hlsl`, switched by `gradeMid.w`; both diffuse the picture, and both darken the shade by day), F1, and broken traffic lights, whose lenses must go dark in both versions. Since 2026-12-25 also the amber indicators of the traffic, garages and basements (look for light or rain coming through the floors) and the holes in the land above basements.
-8. The world changed (last on 2026-12-25: hills, flyovers, tunnels, car parks): bake `assets/windows/light.nsl` again, see "The world is not quite the Mac's". Until then the game works out rougher light.
+8. The world changed (last on 2026-12-25: districts with plots, unpaved paths, new trees): bake `assets/windows/light.nsl` again, see "The world is not quite the Mac's". Until then the game works out rougher light.
+9. Written on the Mac, compiled for Windows there but never run: the seven new cars (`assets/cars.nsm`, read by `scene.cpp`; `carPart` in the shaders, `car` in `basic.hlsl`), leaves cut by `crown()` in `basic.hlsl`, unpaved paths. Compare `--near`, `--cam 6` and `--roam 7` with the Mac. The pictures 1 to 6 below are from before these changes; make new ones on the Mac first.
 
 ## How it works
 
@@ -130,11 +131,11 @@ A root signature with root descriptors for the buffers and two tables of 32 text
 
 `docs/reference/mac/1.jpg` to `6.jpg`, 1600 x 900, default settings, made on the Mac with `--shot out.png --size 1600 900` and:
 
-1. `--roam 0 --hour 22 --t 7`
-2. `--roam 0 --hour 22 --t 7 --set sky 3`
+1. `--roam 0 --hour 22 --t 5`
+2. `--roam 0 --hour 22 --t 5 --set sky 3`
 3. `--roam 4 --hour 11 --t 7`
 4. `--roam 5 --hour 15 --t 9`
 5. `--roam 2 --hour 12 --t 5`
 6. `--roam 3 --hour 17.3 --t 7`
 
-All six were compared by eye with the Windows version: colours, light, shadows, reflections and interface match; trees and signs differ as described under Data. Never start the game with an unknown option such as `--help`: it opens the window.
+The pictures were taken again on 2026-12-25 with the new cars and districts and have not been compared with Windows yet. The six before them were, by eye: colours, light, shadows, reflections and interface match; trees and signs differ as described under Data. Never start the game with an unknown option such as `--help`: it opens the window.

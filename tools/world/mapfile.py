@@ -42,6 +42,13 @@ def fine(roads, o, br, tun):                      # everything at 4 m: list of d
         s = slice(st[k], st[k + 1]); n = st[k + 1] - st[k]; L = length(r); C = cum(r); m = len(r.p); S_ = C[:m]; so = o['S'][s]; yo = o['y'][s]; near = np.clip(np.round(S_ / L * (n if r.loop else n - 1)).astype(int), 0, n if r.loop else n - 1) % n
         y = np.interp(S_, np.append(so, L), np.append(yo, yo[0])) if r.loop else np.interp(S_, so, yo); y = smooth(np.stack([y, y], 1), 7, 4, r.loop)[:, 0] if m > 9 else y
         out.append(dict(road=r, kind=r.kind, name=r.name, loop=r.loop, p=np.stack([r.p[:, 0], y, r.p[:, 1]], 1), bridge=br[s][near], tunnel=tun[s][near], zone=o['zone'][s][near], s=S_, L=L))
+    line = {id(f['road']): f['p'] for f in out}
+    for _ in range(2):                            # where the solver left a step between a street and the road it ends on, the street climbs to it
+        for f in out:
+            for e, E in enumerate(getattr(f['road'], 'end', None) or ()):
+                if f['loop'] or not E or E.t != 'T' or id(E.host) not in line: continue
+                p, q = f['p'], line[id(E.host)]; x = p[-1 if e else 0]; a, d = q[:-1], np.diff(q, axis=0); t = np.clip(((x[0] - a[:, 0]) * d[:, 0] + (x[2] - a[:, 2]) * d[:, 2]) / np.maximum(d[:, 0] ** 2 + d[:, 2] ** 2, 1e-6), 0, 1); c = a + d * t[:, None]; i = int(np.hypot(c[:, 0] - x[0], c[:, 2] - x[2]).argmin()); up = c[i, 1] - x[1]
+                if abs(up) > .25: u = np.clip(1 - (f['L'] - f['s'] if e else f['s']) / min(30 * abs(up) + 16, f['L']), 0, 1); p[:, 1] += up * u * u * (3 - 2 * u)
     return out
 def sculpt(H, F, log=print):
     H = H.copy().astype(np.float64); P, T, Y, SL, W_, KK, BR, TU, TOWN, LV = [], [], [], [], [], [], [], [], [], []
@@ -78,7 +85,7 @@ def expand(F, log=print):                         # two carriageways for motorwa
             o_, w = LANE[f['kind']]; n = left(tang(f['p'][:, [0, 2]], f['loop'])); of[id(r)] = (len(T_), len(T_) + 1)
             for sg in (1, -1):
                 q = f['p'].copy(); q[:, [0, 2]] += n * o_ * sg; z = slice(None, None, sg); T_.append(dict(f, p=q[z], bridge=f['bridge'][z], tunnel=f['tunnel'][z], zone=f['zone'][z], hw=w, oneway=1, gaps=[], twin=len(T_) + (1 if sg > 0 else -1)))
-        else: of[id(r)] = (len(T_),) * 2; T_.append(dict(f, hw=HWK[KI[f['kind']]], oneway=int(f['kind'] in ('ramp', 'ring')), gaps=[], twin=-1))
+        else: of[id(r)] = (len(T_),) * 2; T_.append(dict(f, hw=2.5 if f['name'].endswith(' Path') else HWK[KI[f['kind']]], oneway=int(f['kind'] in ('ramp', 'ring')), gaps=[], twin=-1))
     for t in T_: q = np.vstack([t['p'], t['p'][:1]]) if t['loop'] else t['p']; t['cum'] = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(q[:, [0, 2]], axis=0).T))]); t['ends'] = [(0, -1, 0.)] * 2
     def place(t, x): d = np.hypot(*(t['p'][:, [0, 2]] - x).T); return float(t['cum'][int(d.argmin())])
     CODE = {'T': 1, 'butt': 2, 'merge': 3, 'lead': 4, 'dead': 5, 'stop': 6, 'open': 7}
@@ -116,7 +123,7 @@ def picture(path, H, T_, box=None, b16=None):
 
 if __name__ == '__main__':                        # python3 tools/world/mapfile.py [picture.png] -> assets/map/map.bin, about a minute
     import net, pickle; sys.setrecursionlimit(100000); quiet = lambda *a: None
-    H, b, _ = height.land(); R = net.build(region=biome.region, open_=biome.open_, land=biome.land, ground=lambda q, H=H: bilinear(H, q[:, 0], q[:, 1], 4.)) + height.rivers()
+    H, b, _ = height.land(); R = net.build(region=biome.region, open_=biome.open_, land=biome.land, wild=lambda x, z: int(biome.ids(x, z)) in (biome.NATURE, biome.TRAD, biome.HILLS), ground=lambda q, H=H: bilinear(H, q[:, 0], q[:, 1], 4.)) + height.rivers()
     for _ in range(2): o = height.solve(R, H, b, quiet, True); H = height.lean(H, o, R)
     H = height.ridges(H, o, R); o = height.solve(R, H, b); br, tu = structures(R, o); F = fine(R, o, br, tu); h, edge = sculpt(H, F); h = height.peaks(h, b, F); g_ = -HALF + np.arange(N) * 4.; XX, ZZ = np.meshgrid(g_, g_)
     for x0, z0, x1, z1, y in height.PADS: h[(XX >= x0) & (XX <= x1) & (ZZ >= z0) & (ZZ <= z1)] = y - .2

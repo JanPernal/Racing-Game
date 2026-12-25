@@ -266,7 +266,7 @@ def shoot(roads, region, seed=5):
                 s += step
         front = born
     return new
-def connect(roads, open_, ground, log=print, land=None):
+def connect(roads, open_, ground, log=print, land=None, wild=None):
     """Leads streets that end blind on into the network: in a bend into another blind street, or square onto the side of a road nearby.
     open_(x, z): may a street run here; ground(points): height of the land."""
     wanted = {r.name for r in roads if getattr(r, 'dead', False)}; late = {r.name for r in roads if getattr(r, 'late', False)}; turned = [r for r in roads if r.kind == 'main' and not r.loop and r.origin not in wanted and r.end[0] and r.end[0].t == 'dead' and r.end[1] and r.end[1].t != 'dead']
@@ -353,7 +353,7 @@ def connect(roads, open_, ground, log=print, land=None):
             if o is r or o.kind not in ('main', 'small') or o.host_ is r: continue
             M = length(o); busy = [E.s for x in roads for E in x.end if E and E.t == 'T' and E.host is o]
             for i in np.nonzero(k & (((l > 34) & (l < M - 34)) | o.loop))[0][::2]:
-                if any(abs(l[i] - x) < 34 for x in busy): continue
+                if any(abs(l[i] - x) < 34 for x in busy) or np.hypot(*(q[i] - e)) < getattr(r, 'least', 0): continue
                 for sd in (1, -1):
                     nn = left(t[i]) * sd; c = q[i] + nn * (HW[o.kind] + 24); u, v = int(round((c[0] - e[0]) / G_)) + n, int(round((c[1] - e[1]) / G_)) + n
                     if 0 <= u < m and 0 <= v < m: goal.setdefault(v * m + u, []).append((o, l[i], q[i], nn))
@@ -395,7 +395,21 @@ def connect(roads, open_, ground, log=print, land=None):
         if not w: log('  still blind', r.name, r.p[-1].round()); continue
         c, back, q, o, s = w; r.p = resample(np.vstack([cut(r, 0, length(r) - back)[:-1], q]), 4); r.end[1] = End('T', o, project(o, q[-1])[1], project(o, q[-2])[2]); TEES.setdefault(id(o), []).append(r.end[1]); moved(r, r); put(r); found += 1; log('  led on', r.name, r.p[-1].round(), 'to', o.name, round(length(r)), 'm')
     for r in turned: flip(r)
-    log(len(left_), 'more on difficult ground,', found, 'of them led on'); return roads
+    log(len(left_), 'more on difficult ground,', found, 'of them led on')
+    # Unpaved paths through forest, fields and hills: each leaves a road, winds over the land where it is gentle and comes out on another road, a good way off. src/track.cpp knows them by the end of their name.
+    rng = np.random.default_rng(11); spots = []
+    for r in roads:
+        if wild and r.kind in ('main', 'small'): spots += [(r, s, sd) for s in np.arange(60, length(r) - 60, 90) for sd in (1, -1) if wild(*at(r, s)[0])]
+    made, tried, far = [], [], 0.
+    for k in rng.permutation(len(spots)):
+        h, s, sd = spots[k]; c, u = at(h, s); n = left(u) * sd; p = np.array([c + n * d for d in np.arange(HW[h.kind] - .5, 42, 4)])
+        if len(made) >= 34: break
+        if any(np.hypot(*(c - x)) < 260 for x in tried) or any(E.host is h and abs(E.s - s) < 40 for q in roads for E in q.end if E and E.t == 'T') or not all(land(*x) and wild(*x) for x in p[2:]) or min(np.hypot(*(q - x).T).min() - HW[o.kind] for o, q, *_ in line.values() for x in p[3:] if o is not h) < 22: continue
+        tried.append(c); r = Road('small', NAMES[len(made) % len(NAMES)] + ' Path', p); r.origin = r.name; r.names = {r.name}; r.least = 230 + 200 * rng.random(); r.host_ = None; r.end = [End('T', h, s, sd), End('dead')]; w = wind(r, .15, 560)
+        if not w: continue
+        c, back, q, o, s = w; r.p = resample(np.vstack([cut(r, 0, length(r) - back)[:-1], q]), 4); r.end[1] = End('T', o, project(o, q[-1])[1], project(o, q[-2])[2]); [TEES.setdefault(id(E.host), []).append(E) for E in r.end]; roads.append(r); put(r); made.append(r); far += length(r)
+    log(len(made), 'paths', round(far / 1000, 1), 'km'); return roads
+NAMES = ['Fox', 'Cedar', 'Charcoal', 'Fern', 'Heron', 'Millstone', 'Old Pilgrim', 'Bamboo', 'Hunter', 'Shepherd', 'Moss', 'Badger', 'Spring', 'Woodcutter', 'Meadow', 'Birch', 'Lookout', 'Stone', 'Rice', 'Deer', 'Hollow', 'Ridge', 'Firefly', 'Owl', 'Stream', 'Maple', 'Tea', 'Crow', 'Clover', 'Saddle', 'Wagon', 'Pheasant', 'Quarry', 'Mist']
 # ------------------------------------------------------------------ whole network
 CLOVER = [('Shuto Ring', 'West Kaigan Highway'), ('Shuto Ring', 'Neon Highway')]
 TRUMPET = [('West Kaigan Highway', 0, 'Yama Highway'), ('Neon Highway', 0, 'Yama Highway'), ('Yama Highway', 1, 'Neon Highway'), ('Hills Highway', 0, 'Yama Highway'), ('Hills Highway', 1, 'Neon Highway'), ('Neon Highway', 1, 'Shuto Ring')]
@@ -411,7 +425,7 @@ def levels(roads, log=print):
         na, nb = (left(at(h, s)[1]) * (1 if left(at(h, s)[1]) @ v > 0 else -1) for h, s, v in ((A, sa, cb - ca), (B, sb, ca - cb))); m = np.hypot(*(cb - ca)) * .4; t = np.linspace(0, 1, 260)[:, None]
         r = Road('main', name, resample((1 - t) ** 3 * ca + 3 * (1 - t) ** 2 * t * (ca + na * m) + 3 * (1 - t) * t * t * (cb + nb * m) + t ** 3 * cb, 4)); r.level = up; r.origin = name; r.names = {name}; r.end = [End('T', A, sa), End('T', B, sb)]; tee(r, 0); tee(r, 1); out.append(r); log(name, round(length(r)), 'm')
     return out
-def build(verbose=True, region=None, open_=None, ground=None, land=None):
+def build(verbose=True, region=None, open_=None, ground=None, land=None, wild=None):
     roads, rings = load(); log = print if verbose else (lambda *a: None)
     for n, x, z, rad in rings: a = np.arange(0, 2 * math.pi, 4 / rad); roads.append(Road('ring', n, np.stack([x + rad * np.cos(a), z + rad * np.sin(a)], 1), True))   # clockwise seen from above with z to the south: left-hand traffic
     for r in roads:
@@ -459,7 +473,7 @@ def build(verbose=True, region=None, open_=None, ground=None, land=None):
         if not done: log('NO DIAMOND', a, b)
     roads += ramps
     if region: st = shoot(roads, region); log(len(st), 'local streets', round(sum(map(length, st)) / 1000, 1), 'km'); roads += st
-    if open_: connect(roads, open_, ground, log, land); roads += levels(roads, log)
+    if open_: connect(roads, open_, ground, log, land, wild); roads += levels(roads, log)
     return roads
 
 if __name__ == '__main__':
