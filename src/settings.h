@@ -31,6 +31,7 @@ struct Settings {
   void change(SettingId i, int step);         // moves to the next or previous option, wrapping around
   void set(SettingId i, int value);
   void preset(int level);                     // 0 low, 1 medium, 2 high, 3 ultra
+  int level() const;                          // the preset that the options come closest to; what is automatic follows it
   bool load(const std::string& path); bool save(const std::string& path) const;
   Tuning tuning() const;
   float volume(SettingId i) const { float v = float((*this)[i]) / 10; return v * v * 1.0f; }

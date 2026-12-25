@@ -14,9 +14,9 @@ struct FrameInput {
   f3 carPos{0,0,0}, carVel{0,0,0}; float focusDist = 8, dof = 0, motionBlur = 0.5f, rain = 1, fade = 1, lensRain = 0; bool cut = false, late = false; uint debugView = 0;
   f4 weather{1, 1, 0, .76f}; float grain = .014f, bloom = 1, sharpen = .45f, headroom = 1, rush = 0; std::vector<std::array<f4, 2>> scratches, dents; float exposure = 1; f3 carFwd{0, 0, -1}, carUp{0, 1, 0}; f4 cabin{0, 0, 0, 0}, loose{0, 0, 0, 0}; double sampled = 0; bool menu = false; // weather: see Frame; sampled: when the controls for this frame were read
 };
-struct RenderStats { float gpuMs = 0, cpuMs = 0, latencyMs = 0, shown = 1; int draws = 0, clusters = 0, tris = 0, hiddenBy = 0, propTris[3] = {}; int w = 0, h = 0; std::vector<std::pair<std::string, float>> passes; }; // shown: pictures on the display for each frame drawn
+struct RenderStats { float gpuMs = 0, gpuLast = 0, cpuMs = 0, latencyMs = 0, shown = 1; int draws = 0, clusters = 0, tris = 0, hiddenBy = 0, propTris[3] = {}; int w = 0, h = 0; std::vector<std::pair<std::string, float>> passes; }; // shown: pictures on the display for each frame drawn
 // Settings that are built into the shaders or the size of a texture. Changing one rebuilds them in the background.
-struct Quality { int aniso = 8, shadow = 2, ao = 2, refl = 2, mirror = 1, rough = 1, fog = 2, grid = 1, water = 1, caustics = 1, plight = 1, tex = 1024; bool hdr = false; bool operator==(const Quality&) const = default; };
+struct Quality { int aniso = 8, shadow = 2, ao = 2, refl = 2, mirror = 1, rough = 1, fog = 2, grid = 1, water = 1, caustics = 1, plight = 1, tex = 1024; bool hdr = false; bool rays() const { return shadow > 1 || ao > 1 || refl > 1 || mirror > 0; } bool operator==(const Quality&) const = default; };
 struct RenderConfig { Quality q; float detail = 1, drops = 1; bool occlusion = true; int outW = 2160, outH = 1398; float maxScale = 0.56f, minScale = 0.36f; bool dynamicRes = true;
 #ifdef _WIN32
   int dlss = 0, frames = 0; // DLSS: 0 off, 1 at full resolution, 2 quality to 5 ultra performance; frames generated for each one drawn
@@ -27,7 +27,7 @@ struct RenderConfig { Quality q; float detail = 1, drops = 1; bool occlusion = t
 class Renderer {
  public:
   bool atFloor() const { return cfg.dynamicRes && scale <= cfg.minScale + .001f; }
-  Font font; RenderStats stats; RenderConfig cfg; float scale = 0.56f; bool profile = false; 
+  Font font; RenderStats stats; RenderConfig cfg; float scale = 0.56f; bool profile = false; const char* skip = nullptr; // skip: a pass to leave out, to measure what it costs
   Renderer(Scene& s, RenderConfig c, const std::string& shaderDir); ~Renderer();
   void render(const FrameInput& in, void* drawable); // the window's next image (CAMetalDrawable on a Mac), or null to render to an offscreen image
   void setQuality(const Quality& q, bool wait = false); bool update(); // update: swaps in finished shaders, true if something changed

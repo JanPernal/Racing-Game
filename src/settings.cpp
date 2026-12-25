@@ -1,13 +1,14 @@
 #include "settings.h"
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 const char* const PAGE_NAMES[PAGES] = {"DISPLAY", "GRAPHICS", "EFFECTS", "CAMERA", "WORLD", "CONTROLS", "SOUND"};
 static const std::vector<const char*> ONOFF = {"OFF", "ON"}, LMH = {"LOW", "MEDIUM", "HIGH"}, VOL = {"0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"}, DEAD = {"0 %", "2 %", "4 %", "6 %", "8 %", "10 %", "12 %", "15 %", "20 %", "25 %", "30 %"};
 Settings::Settings() {
   all = {
     {PAGE_DISPLAY, "display_mode", "Display mode", "Full screen gives the game its own space and the most direct path to the display", {"WINDOW", "BORDERLESS", "FULL SCREEN"}, 0},
-    {PAGE_DISPLAY, "resolution", "Display resolution", "Size of the finished image. Automatic follows the window", {"AUTOMATIC", "720p", "900p", "1080p", "1440p", "NATIVE"}, 0},
+    {PAGE_DISPLAY, "resolution", "Display resolution", "Size of the finished image. Automatic follows the window and is smaller on low quality", {"AUTOMATIC", "720p", "900p", "1080p", "1440p", "NATIVE"}, 0},
     {PAGE_DISPLAY, "refresh", "Refresh rate", "Highest native follows the display. Unlimited draws as many frames as the chip can, without VSync", {"HIGHEST NATIVE", "UNLIMITED"}, 0},
     {PAGE_DISPLAY, "vsync", "VSync", "Shows each frame exactly on a refresh. Turning it off can lower latency. Always off when the refresh rate is unlimited", ONOFF, 1},
     {PAGE_DISPLAY, "frame_limit", "Frame rate limit", "A lower limit keeps a fanless computer cooler and steadier", {"OFF", "30", "60", "90", "120", "144", "240"}, 0},
@@ -22,11 +23,11 @@ Settings::Settings() {
 
     {PAGE_GRAPHICS, "preset", "Quality preset", "Sets everything on this page and most of Effects at once", {"LOW", "MEDIUM", "HIGH", "ULTRA", "CUSTOM"}, 2},
 #ifdef _WIN32
-    {PAGE_GRAPHICS, "render_scale", "3D resolution", "Automatic adapts so the frame rate holds. Above 100 % edges get smoother still", {"AUTOMATIC", "50 %", "67 %", "80 %", "100 %", "125 %", "150 %"}, 0},
+    {PAGE_GRAPHICS, "render_scale", "3D resolution", "Automatic follows the preset and the frame rate. Above 100 % edges get smoother still", {"AUTOMATIC", "50 %", "67 %", "80 %", "100 %", "125 %", "150 %"}, 0},
     {PAGE_GRAPHICS, "dlss", "DLSS Super Resolution", "Rebuilds a sharp image from fewer pixels, DLAA from all. Replaces 3D resolution", {"OFF", "DLAA", "QUALITY", "BALANCED", "PERFORMANCE", "ULTRA PERFORMANCE"}, 0},
     {PAGE_GRAPHICS, "cas", "FidelityFX CAS", "AMD's sharpening, on every graphics card. Replaces Sharpening on the camera page", {"OFF", "LOW", "MEDIUM", "HIGH"}, 0},
 #else
-    {PAGE_GRAPHICS, "render_scale", "3D resolution", "Automatic adapts so the frame rate holds. MetalFX rebuilds the full image from it", {"AUTOMATIC", "50 %", "67 %", "80 %", "100 %"}, 0},
+    {PAGE_GRAPHICS, "render_scale", "3D resolution", "Automatic follows the preset and the frame rate. MetalFX rebuilds the full image from it", {"AUTOMATIC", "50 %", "67 %", "80 %", "100 %"}, 0},
 #endif
     {PAGE_GRAPHICS, "textures", "Texture resolution", "Size of each surface texture", {"512", "1024", "2048"}, 1},
     {PAGE_GRAPHICS, "anisotropic", "Anisotropic filter", "Keeps road and walls sharp at flat angles", {"OFF", "2x", "4x", "8x", "16x"}, 3},
@@ -92,6 +93,7 @@ static const SettingId IN_PRESET[] = {S_TEX, S_ANISO, S_DETAIL, S_SHADOW, S_AO, 
   S_MIRROR};
 static const int LEVELS[4][std::size(IN_PRESET)] = {{0, 2, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0}, {1, 3, 1, 2, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1}, {1, 3, 1, 2, 2, 2, 1, 2, 1, 1, 1, 1, 1, 1}, {2, 4, 3, 3, 3, 3, 2, 3, 2, 2, 1, 2, 2, 2}};
 void Settings::preset(int l) { l = std::clamp(l, 0, 3); for (size_t i = 0; i < std::size(IN_PRESET); i++) all[IN_PRESET[i]].value = LEVELS[l][i]; all[S_PRESET].value = l; version++; }
+int Settings::level() const { int best = 3, least = 1 << 30; for (int l = 3; l >= 0; l--) { int d = 0; for (size_t i = 0; i < std::size(IN_PRESET); i++) d += std::abs(all[IN_PRESET[i]].value - LEVELS[l][i]); if (d < least) least = d, best = l; } return best; }
 void Settings::match() { for (int l = 0; l < 4; l++) { bool same = true; for (size_t i = 0; i < std::size(IN_PRESET); i++) same &= all[IN_PRESET[i]].value == LEVELS[l][i]; if (same) { all[S_PRESET].value = l; return; } } all[S_PRESET].value = 4; }
 void Settings::set(SettingId i, int v) { auto& s = all[size_t(i)]; v = std::clamp(v, 0, int(s.options.size()) - 1); if (i == S_PRESET && v < 4) { preset(v); return; } if (s.value == v) return; s.value = v; version++; for (auto k : IN_PRESET) if (k == i) match(); }
 void Settings::change(SettingId i, int step) { auto& s = all[size_t(i)]; int n = i == S_PRESET ? 4 : int(s.options.size()), v = s.value; bool scale = s.page == PAGE_SOUND || i == S_FOV || i == S_STEER || i == S_MOUSE || (i >= S_DEADL && i <= S_DEADT); v = scale ? std::clamp(v + step, 0, n - 1) : v >= n ? (step > 0 ? 0 : n - 1) : (v + step % n + n) % n; set(i, v); }

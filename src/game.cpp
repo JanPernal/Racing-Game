@@ -35,7 +35,12 @@ void Game::applySettings() {
 #else
   const bool small = dash;
 #endif
-  const float size = small ? std::max(K[scale] * .64f, .36f) : K[scale]; if (scale + 100 * dash != scaleSeen) { scaleSeen = scale + 100 * dash; R.setScale(size, !scale); }
+#ifdef _WIN32
+  static const float AUTO[4] = {.67f, .8f, 1, 1};
+#else
+  static const float AUTO[4] = {.5f, .54f, .56f, .56f};
+#endif
+  const int level = set.level(); const float full = scale ? K[scale] : AUTO[level], size = small ? std::max(full * .64f, .36f) : full; if (const int now = scale + 100 * dash + 1000 * level; now != scaleSeen) { scaleSeen = now; R.setScale(size, !scale); }
   static const float DROPS[3] = {.45f, 1, 1.7f};
 #ifdef _WIN32
   static const float CAS[4] = {0, .25f, .6f, 1}, WHITE[6] = {100, 150, 200, 250, 300, 400}; R.cfg.cas = CAS[set[S_CAS]]; R.cfg.white = WHITE[set[S_WHITE]];

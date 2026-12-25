@@ -15,6 +15,7 @@
 #define Q_PLIGHT 1
 #define Q_HDR 0
 #endif
+#define Q_RAYS (Q_SHADOW > 1 || Q_AO > 1 || Q_REFL > 1 || Q_MIRROR > 0) // Quality::rays(): without any of these there is no structure to trace, and nothing below may
 constexpr sampler sRepeat(filter::linear, mip_filter::linear, address::repeat, max_anisotropy(Q_ANISO));
 constexpr sampler sRepeatT(filter::linear, mip_filter::linear, address::repeat);
 constexpr sampler sClamp(filter::linear, mip_filter::linear, address::clamp_to_edge);

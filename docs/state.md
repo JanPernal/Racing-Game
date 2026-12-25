@@ -61,7 +61,7 @@ Dynamic resolution reacts to missed refreshes, not GPU timestamps. Timestamps in
 - `height.erode` cuts gullies into the high mountains; it leaves 45 m around every road alone.
 - `courses.py`: the two places made for driving. The oval speedway (2,165 m round, banked bends) and the drift road Tsuzura Touge with its hairpins. It clears the streets and houses in the way, lays the roads and seats the land under them; `flatten()` turns the ground in and round the oval to grass.
 - `net.connect` leads blind side streets on: in a bend into another blind one, or square into a road nearby, never tighter than 15 m, steeper than the land allows or close to a motorway. Of 311 blind ends 30 are left: map edges and streets shut in by a motorway, water or a slope. Main and mountain roads that ended blind (`[late]` in `roads.txt`) are joined last, along a path searched on a 10 m grid in 16 directions (`wind`) that keeps to land, to the slope and clear of itself.
-- The Coast Line merges into the Loop Line at ground level under the West Kaigan Highway (`net.build`); its far end has buffer stops (`railway()` in `world.cpp`). A road that crosses a railway right beside a motorway goes over both.
+- The Coast Line merges into the Loop Line at ground level under the West Kaigan Highway (`net.build`); its far end has buffer stops (`railway()` in `world.cpp`). Where the two lines come together they share one enclosure: fences inside the other line's fence are left out, and a mast that would stand in the other tracks becomes a wide one over both lines (`portal(h, id)`). Bridge piers keep off railways. Stations (`places.cpp`) climb with their line and stand where it swings 60 cm at most over their length. A road that crosses a railway right beside a motorway goes over both.
 - Regions: neon city (neon signs in about a third of it), modern houses, suburbs, coast, nature, traditional, hills, high mountains, lake. `Game::daylight` grades each one.
 - Edges: sea in the west, mountains elsewhere, continued 5.6 km beyond the map.
 
@@ -134,14 +134,14 @@ DirectX 12 with ray tracing, the same picture as here, and a basic version on Di
 
 ## Tools (no window needed)
 
-- `--check`: finds anything solid standing on a road, then drives every road in the middle and along both edges looking for sudden stops. Run it after every map change. It also drives 540 cars of traffic for two minutes, with the level crossings closing, and one car along every route of every car park, and every car flat out round the speedway. `NS_TRAFFIC=1` does only traffic and car parks, `NS_GARAGES=1` only the car parks (3 s), `NS_LAPS=1` only the speedway; `NS_WHY=1` lists what stands near a car that got stuck. The app reads its own copy of `map.bin`: build before you check or bake.
+- `--check`: finds anything solid standing on a road or in the space of a train, then drives every road in the middle and along both edges looking for sudden stops. Run it after every map change. It also drives 540 cars of traffic for two minutes, with the level crossings closing, and one car along every route of every car park, and every car flat out round the speedway. `NS_TRAFFIC=1` does only traffic and car parks, `NS_GARAGES=1` only the car parks (3 s), `NS_LAPS=1` only the speedway, `NS_SPACE=1` only the search for things in the way (6 s); `NS_WHY=1` lists what stands near a car that got stuck. The app reads its own copy of `map.bin`: build before you check or bake.
 - `--intro` films the start, `--replay s` plays the last stretch back for s seconds, `--hour h` sets the clock, `--steer s t` drives by hand from second t, `--from x z degrees km/h` starts on open ground there, at full throttle straight on; `NS_UP=m` starts on the first floor or road below that many metres above the land.
 - `--pads [s]`: every button of an imaginary controller through the whole input code, then live values of connected ones. `--press action s` (names as in the settings file) holds an action from second s in a `--shot`, `--drag x y` turns the camera with the right mouse button.
 - `--soak`: replays, a finished race, then ten simulated minutes of random driving and menu keys; fails on NaN, falling out of the world or too many instances.
 - `--roam 0-11` or `--course 0-1` with `--shot` and `--pace` picks the place.
 
 - `--shot out.png [--t s] [--cam 0-6] [--at x y z tx ty tz] [--title] [--finish] [--size w h] [--debug n] [--set key value] [--ui map|pause|photo|garage|binds|settings0..6] [--go place] [--scratch] [--near model n distance angle] [--cloud 0-1]`
-- `--bench [--t s]`: time per pass. "undisturbed" is the fastest tenth of each pass; the MetalFX line reads too high (idle clocks). Then ten stretches at full load.
+- `--bench [--t s]`: time per pass. "undisturbed" is the fastest tenth of each pass; the MetalFX line reads too high (idle clocks). Then ten stretches at full load, and whole frames with one pass after the other left out (`Renderer::skip`), turn by turn: what a pass really costs, whatever else the computer does.
 - `--pace [--t s]`: 60 Hz deadline test with dynamic resolution on.
 - `NS_AUTOSTART=1 NS_LOG=1 NS_MUTE=1`: the real window with the AI driving. It renders nothing while hidden or on another Space, unless `NS_HIDDEN=1` and VSync is off. `NS_SETTINGS=file` uses another settings file.
 
@@ -165,6 +165,16 @@ DirectX 12 with ray tracing, the same picture as here, and a basic version on Di
 - Reflections (setting "ray traced"): every second pixel per frame, cars every pixel; `temporal` fills the gaps (alpha -1 in `reflRaw`).
 - Tried on the big map and dropped, no measurable gain: thinning distant trees (0.7M triangles fewer), drawing only the painted marks in view, 48 or 96 hiding buildings. The G-buffer has no single expensive group: buildings, props, leaves and cars cost about the same each.
 - `--bench` also prints simulation and encoding time, triangles per detail level and how many boxes buildings hid. The chip has no fan: compare versions by alternating runs, never one after the other.
+
+- What is automatic follows the preset (`Settings::level()`, the nearest one if single options were changed): the 3D resolution (`AUTO` in `applySettings()`, Mac .50 .54 .56 .56, Windows .67 .80 1 1) and on the Mac the size of the finished picture (1, 1.1, 1.25, 1.25 times the points of the window). Where no option traces rays (`Quality::rays()`, `Q_RAYS`), as on Low, the structure for them is not built, and panes and haze do without.
+
+## Status, 2026-12-25 (rail fork, faster low presets)
+
+- The fork of the Loop Line and the Coast Line has no fences or masts in the tracks any more. The new search along the railways also found a motorway pier on the Coast Line, two that reached into the Loop Line, and platforms up to 40 cm inside the coaches. All fixed; 12 stations instead of 13.
+- Low on the High Pass (`--bench --roam 4 --set preset 0`, window of 1440x932 points, alternated twice with the version before, other programs running): 17 to 22 ms per frame before in most stretches, now 6 to 8 ms in one run and 8 to 15 ms (one stretch 25) in the other, on a hotter chip. Ultra is meant to be unchanged: 32 to 61 ms now, 38 to 72 before, too scattered to compare closely. Medium was measured once, 12.6 ms.
+- Low draws 720x466 instead of 1008x650 pixels and is a little softer for it.
+- Passed: the four tests in both builds, `--check` (0 of 233,199 samples blocked, 0 sudden stops, 540 traffic cars, 5 left the map as before), `--soak`, Metal API validation on Low in two scenes, the Windows cross-build. `world.nsl` baked again, reference pictures made again.
+- Not tested: Windows on a real PC, the new shader lines in Microsoft's compiler, frame rates in the window itself while a person drives. Not reviewed independently.
 
 ## Status, 2026-12-25 (speedway, drift road, new car parks)
 
