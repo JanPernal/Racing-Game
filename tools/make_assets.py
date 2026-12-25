@@ -512,7 +512,7 @@ def apart(vs, idx, step, near=.003):
     for v, ways in push.items(): X[v, :3] += sum(ways.values()); vs[v] = (*X[v, :3].tolist(), *vs[v][3:])
     return len(push)
 def write(path):
-    print('moved out of a shared plane:', sum(apart(o[1], o[2], (.005, .012, .030)[int(o[0][-1])]) for o in OUT if not o[3].get('leaf')), 'corners')
+    print('moved out of a shared plane:', sum(apart(o[1], o[2], (.005, .012, .030)[int(o[0][-1])]) for o in OUT if o[3] and not o[3].get('leaf')), 'corners')
     with open(path, 'wb') as o:
         o.write(b'NSM1' + struct.pack('<I', len(OUT)))
         for name, vs, idx, _ in OUT:

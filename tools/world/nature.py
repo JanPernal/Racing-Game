@@ -249,27 +249,83 @@ def topiary(): # garden pine: an S-shaped trunk with clipped clouds
         for (q, a, h), i in zip(P, at): e = q - V(0, h * .1, 0); limb(m, curve(T[i], T[i].lerp(e, .55) - V(0, .12, 0), e, [4, 1][lod]), [lerp(R[i] * .5, .018, k / [4, 1][lod]) for k in range([5, 2][lod])], [5, 3][lod], (.42, .29, .20))
         pads(m, r, P, [1580, 200][lod], [.22, .46][lod], NEEDLE, n=[10, 5][lod], w=[.24, .42][lod]); return m
     return make
-def snowfir(v): # fir with snow lying on every branch
-    H = [15.0, 7.0][v]; W = [2.9, 1.75][v]; bark = (.30, .23, .18); rows, per = [[21, 14], [16, 11]][v], [[7, 6], [6, 5]][v]
+SN = (.96, .97, 1)
+FIRG = [(.165, .215, .150), (.250, .300, .195)]
+def pillow(m, r, P, w, th, n): # snow lying along a bough: a rounded roll, highest in the middle, that hangs over both sides a little. P(t) -> point on the bough
+    vs = [P(0)]; o = r.uniform(0, 90)
+    for k in range(1, n):
+        t = .5 - .5 * math.cos(math.pi * k / n); c = P(t); d = (P(t + .05) - P(t - .05)).normalized(); s = V(-d.z, 0, d.x).normalized(); f = math.sin(math.pi * k / n) ** .8; a, b = (w * f * (1 + .45 * NZ.noise(V(t * 4.3, q, o))) for q in (0, 7)); h = th * f * (1 + .45 * NZ.noise(V(t * 5, 3, o)))
+        vs += [c - s * a - V(0, a * .30, 0), c - s * a * .66 + V(0, h * .70, 0), c + s * (b - a) * .2 + V(0, h, 0), c + s * b * .66 + V(0, h * .70, 0), c + s * b - V(0, b * .30, 0)]
+    vs.append(P(1)); e = len(vs) - 1; q = 1 + (n - 2) * 5; fs = [(0, 2 + i, 1 + i) for i in range(4)] + [(e, q + i, q + i + 1) for i in range(4)]
+    for k in range(n - 2): fs += [(1 + k * 5 + i, 2 + k * 5 + i, 7 + k * 5 + i, 6 + k * 5 + i) for i in range(4)]
+    m.mesh(vs, fs, 'SNOW', mul(SN, r.uniform(.93, 1)))
+def bough(m, P, u, w, col, n=1, fold=.35): # a fir bough as a bent card with a ridge: the shader (LEAF 7) cuts twigs and needles and lays snow on what is seen from above. P(t) -> stem
+    for k in range(n):
+        t0, t1 = k / n, (k + 1) / n; a, b = P(t0), P(t1); s = (b - a).cross(u).normalized(); h = u * (w * fold)
+        for e in (-1, 1): q = s * e * w - h; m.poly([a, b, b + q, a + q] if e < 0 else [a, a + q, b + q, b], 'LEAF', col, 7, [(0, t0), (0, t1), (e, t1), (e, t0)] if e < 0 else [(0, t0), (e, t0), (e, t1), (0, t1)])
+def twig(m, p, d, u, L, w, col): bough(m, lambda t: p + d * L * t, u, w, col)
+def mound(m, r, c, d, w, L, th, lod): # a rounded lump of snow on a cloud of needles, its edge broken by white needles
+    s = V(-d.z, 0, d.x); n = [8, 5][lod]; o = r.uniform(0, 90); g = [1 + .30 * NZ.noise(V(math.cos(TAU * k / n) * 1.3, math.sin(TAU * k / n) * 1.3, o)) for k in range(n)]; R = lambda q, h: [c + (d * math.cos(TAU * k / n) * L + s * math.sin(TAU * k / n) * w) * q * g[k] + V(0, h, 0) for k in range(n)]
+    Q = [R(.45, .90 * th), R(.82, .52 * th), R(1, -.15 * th)] if lod == 0 else [R(1, -.15 * th)]; vs = sum(Q, [c + V(0, th, 0)]); f = [(0, 1 + (k + 1) % n, 1 + k) for k in range(n)] + [(1 + j * n + k, 1 + j * n + (k + 1) % n, 1 + (j + 1) * n + (k + 1) % n, 1 + (j + 1) * n + k) for j in range(len(Q) - 1) for k in range(n)]
+    if (vs[1] - vs[0]).cross(vs[2] - vs[0]).y > 0: f = [q[::-1] for q in f]
+    m.mesh(vs, f, 'SNOW', mul(SN, r.uniform(.93, 1)))
+    for k in range([3, 0][lod]): a = r.uniform(0, TAU); e = d * math.cos(a) * L + s * math.sin(a) * w; twig(m, c + e * .55 + V(0, .1 * th, 0), (e.normalized() + V(0, r.uniform(-.35, .30), 0)).normalized(), V(0, 1, 0) + rv(r) * .5, e.length * r.uniform(.6, .95), e.length * .40, mul(SN, r.uniform(.80, 1)))
+def snowfir(v): # fir under snow: every bough sags beneath its own load, the needles show at its sides and below. 0 tall, 1 middle, 2 old and wide, 3 young
+    H, wid, r0, N, low = [(15.6, 2.65, .25, 158, .075), (7.6, 1.75, .13, 96, .05), (12.4, 3.25, .29, 150, .10), (4.0, 1.15, .07, 60, .04)][v]; s = 'snowfir%d' % v; r = rng(s); o0 = V(r.uniform(0, 50), 0, 0); lean = V(r.uniform(-.25, .25), 0, r.uniform(-.25, .25)) * H / 15; ax = lambda y: lean * (max(0, y) / H) ** 2 + V(0, y, 0); bark = (.29, .23, .19); B = []
+    for k in range(N):
+        u = (k + r.random()) / N; y = H * lerp(low, .955, u ** .90); a = k * 2.39996 + r.uniform(-.35, .35); d = ang(a); L = (wid * (1 - u) ** .80 + .16) * (1 + .60 * NZ.noise(V(math.cos(a), y * .4, math.sin(a)) + o0)) * r.uniform(.80, 1.12); B.append((ax(y), d, L, lerp(-.36, .50, u ** 1.4) + r.uniform(-.08, .08), r.uniform(.20, .42) * (1.1 - u * .6), u, r.random()))
     def make(lod):
-        r = rng('fir', v, lod); m = M(); SN = (.96, .97, 1)
-        if lod == 2: A.cards(m, H, W * 1.12, .25, 4, (.70, .75, .76), r); far_trunk(m, V(0, -.5, 0), V(0, H * .2, 0), H * .018, H * .015, bark); return m
-        n = [6, 2][lod]; limb(m, [V(0, -.6, 0)] + [V(0, H * .97 * k / n, 0) for k in range(n + 1)], [H * .021] + [H * .019 * (1 - k / n) + .012 for k in range(n + 1)], [9, 5][lod], bark, 0, .5); wh, pr = rows[lod], per[lod]
-        for w in range(wh):
-            u = w / wh; y = H * (.07 + .90 * u ** .92); full = W * (1 - u) ** .80 + .16
-            for b in range(pr):
-                a = w * 2.4 + b * TAU / pr + r.uniform(-.3, .3); L = full * r.uniform(.80, 1.12); d = ang(a); s = V(-d.z, 0, d.x); o = V(0, y + r.uniform(-.24, .24) * H / 15, 0); dr = -.34 - .22 * (1 - u) + .42 * u; c = r.uniform(.75, 1.1); col = mul((.20, .29, .19), c); P = lambda t: o + d * L * t + V(0, L * (dr * t - .16 * t * t), 0)
-                if lod == 0:
-                    A.spray(m, P(.12), d, L * .92, L * .22 + .07, dr, .45, col, 1)
-                    for sd in (-1, 1): A.spray(m, P(.30), (d * .75 + s * sd * .7).normalized(), L * .56 + .05, L * .16 + .05, dr * .9, .5, mul(col, .9))
-                else: A.spray(m, P(.08), d, L * .95, L * .42 + .10, dr, .35, col)
-                g = r.uniform(.90, 1); lift = V(0, .03 + .035 * L, 0)
-                for t0, t1 in ([(r.uniform(.06, .16), r.uniform(.46, .58)), (r.uniform(.56, .64), r.uniform(.82, .96))] if lod == 0 else [(r.uniform(.06, .18), r.uniform(.70, .95))]):
-                    if r.random() < .14: continue
-                    f = min(.24, L * (.175 if lod == 0 else .21) * (1.15 - .5 * t0) + .03) * r.uniform(.75, 1.25); tm = lerp(t0, t1, r.uniform(.38, .55)); a_, b_ = P(tm) + s * f - V(0, f * .30, 0), P(tm + .05) - s * f * r.uniform(.8, 1.1) - V(0, f * .30, 0); q = [P(t0) + lift * .3, P(lerp(t0, tm, .4)) + s * f * .7 + lift * .2, a_, P(lerp(tm, t1, .6)) + s * f * .55, P(t1) + lift * .1, P(lerp(tm, t1, .5)) - s * f * .6, b_, P(lerp(t0, tm, .4)) - s * f * .75 + lift * .2]; top = P(tm) + lift * 2.0
-                    if lod == 0: m.mesh([top] + q, [(0, i + 1, (i + 1) % 8 + 1) for i in range(8)], 'SNOW', mul(SN, g))
-                    else: m.mesh([q[0], q[2], q[4], q[6], top], [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], 'SNOW', mul(SN, g))
-        ball(m, (0, H * .985, 0), (.10, .22, .10), SN, 5, 3, 'SNOW'); return m
+        m = M(); r = rng(s, lod)
+        if lod == 2: # 15 wide boughs in tiers round a dark core
+            A.cards(m, H * 1.01, wid * .80, H * low * .5, 4, (.24, .28, .25), r); far_trunk(m, V(0, -.5, 0), V(0, H * .3, 0), r0, r0 * .7, bark)
+            for k in range(15): u = (k + .5) / 15; y = H * lerp(low + .04, .93, u ** .9); d = ang(k * 2.39996); L = (wid * (1 - u) ** .80 + .25) * r.uniform(.95, 1.25); dr = lerp(-.40, .25, u); bough(m, lambda t: ax(y) + d * L * t + V(0, L * (dr * t - .22 * t * t), 0), V(0, 1, 0), L * .80 + .12, mul(mixc(*FIRG, r.random()), r.uniform(.7, 1)), 1, .45)
+            return m
+        n = [8, 3][lod]; limb(m, [V(0, -.6, 0)] + [ax(H * .985 * k / n) for k in range(n + 1)], [r0 * 1.1] + [r0 * (1 - k / n) ** .85 + .010 for k in range(n + 1)], [10, 5][lod], bark, 0, .6)
+        for k, (c, d, L, dr, sag, u, load) in enumerate(B):
+            if lod and k % 2: continue
+            L *= [1, 1.15][lod]; side = V(-d.z, 0, d.x); X = lambda t: c + d * L * t + V(0, L * (dr * t - sag * t * t + .10 * t ** 4), 0); q = lambda: mul(mixc(*FIRG, r.random()), r.uniform(.62, 1.05) * lerp(.75, 1.08, u)); bare = load < .07 # one that has shed its snow
+            bough(m, lambda t: X(.04 + .98 * t), (V(0, 1, 0) + rv(r) * .12).normalized(), L * [.40, .52][lod] + .08, q(), [2, 1][lod])
+            for j in range(max(2, round(1.2 + 2.4 * L)) if lod == 0 else 2): # smaller boughs left and right give it depth
+                t = r.uniform(.08, .62); e = side * (1 if j & 1 else -1); z = (L * lerp(.62, .34, t) + .16) * r.uniform(.85, 1.15); f = (d * r.uniform(.6, 1) + e * r.uniform(.5, .95) + V(0, r.uniform(-.50, .12), 0)).normalized(); twig(m, X(t) + V(0, r.uniform(-.06, .05), 0), f, (V(0, 1, 0) + e * .25 + rv(r) * .25).normalized(), z, z * [.42, .52][lod], q())
+            if lod == 0:
+                for j in range(max(1, round(1.2 * L))): z = L * .24 + .16; twig(m, X(r.uniform(.2, .85)), (d * .5 - V(0, 1, 0) + rv(r) * .4).normalized(), (d + rv(r) * .4).normalized(), z, z * .36, mul(q(), .75)) # what hangs below
+            if bare or lod: continue # from farther away the snow in the shader is enough
+            t0, t1 = r.uniform(.04, .14), r.uniform(.72, .90); pillow(m, r, lambda t: X(lerp(t0, t1, t)) + V(0, .02, 0), (L * .060 + .030) * lerp(.75, 1.3, load), .025 + .035 * L ** .7 * lerp(.7, 1.4, load), 4 if L > .5 else 3)
+        top = ax(H * .985); pillow(m, r, lambda t: top + V(.02 * t, lerp(-.30, .16, t) * min(1, H / 9), .05 * math.sin(3 * t)), .055, .05, 3); return m
+    return make
+def laden(seed, S, n, low=.30): # snow for a tree grown from a skeleton: lumps on the clouds of needles that see the sky
+    def f(m, lod):
+        if lod > 1: return
+        r = rng(seed, 'snow', lod); G = grouped(S, n[lod])
+        for c, d, u, w, L, l, g in G:
+            if g < low or r.random() < .35: continue
+            d = V(d.x, 0, d.z).normalized() if abs(d.x) + abs(d.z) > .1 else ang(r.uniform(0, TAU)); mound(m, r, c + V(0, L * .10, 0), d, w * .40, L * .32, L * r.uniform(.09, .16), lod)
+    return f
+def snowpine(v): # red pine under snow. 0 tall, 1 young
+    s = 'snowpine%d' % v; H = [10.8, 5.0][v]; T, R = stem(s, H, [.25, .12][v], [.06, .035][v], [(-.8, .6), (.3, .2)][v], [.16, .07][v], 8); q = T[-1]; E = Crown(s, (q.x * .9, [8.6, 3.6][v], q.z * .9), [3.4, 1.9][v], [3.0, 2.0][v], [3.2, 2.2][v], .30); W, S0 = grown(s, T, R, E, [15, 13][v], [.42, .26][v], (.05, 1.1), 5, 4, size=[.76, .56][v], arch=.25, flatness=.95, limbr=.55, wob=.18); r = rng(s, 'needles')
+    S = [(p, (d * .7 + V(0, r.uniform(-.25, .45), 0) + rv(r) * .4).normalized(), (u + rv(r) * .4).normalized(), z, l, min(1, max(0, .25 + .75 * r.random() * (.4 + .6 * g)))) for p, d, u, z, l, g in S0]
+    mk = plantform(s, W, S, (.42, .27, .19), 0, [(.205, .245, .160), (.300, .325, .200)], [(2500, 420), (1800, 340)][v], (.075, .125), (8, 8), (.62, .67, .66), (T[0], T[-2], R[0], R[-2]), budget=(860, 150), lit=(.46, 1.05), wide=.56, fan=1.3, flare=.7, extra=laden(s, S0, [(80, 24), (56, 18)][v])); return mk
+def snowbirch(v): # bare birch in hoarfrost, snow along its limbs. 0 tall, 1 young
+    s = 'birch%d' % [0, 2][v]; H = [13.0, 7.0][v]; T, R = stem('snow' + s, H * .95, [.16, .075][v], .02, [(.5, .3), (-.2, .2)][v], .10, 10); E = Crown(s, (T[7].x, H * .62, T[7].z), [2.9, 1.7][v], H * .38, H * .36, .28); W, S = grown('snow' + s, T, R, E, [24, 17][v], .28, (.50, 1.15), 5, 4, size=[.62, .46][v], arch=-.12, flatness=.4, limbr=.42); ice = [(.70, .74, .80), (.92, .94, .97)]
+    def make(lod):
+        m = M(); r = rng(s, 'ice', lod)
+        if lod == 2: far_tree(m, S, (.70, .73, .77), s, 1.0); far_trunk(m, T[0], V(T[7].x, E.c.y + 1, T[7].z), R[0], R[6], (.74, .72, .67), 17, 1, 'SCAN'); return m
+        timber(m, lod, W[:1], (.74, .72, .67), 17, (10, 4, 3), .35, (400, 90), 'SCAN'); timber(m, lod, W[1:], (.40, .35, .32), 0, (9, 4, 3), 0, (1900, 150))
+        for P, R_, o in W[1:]:
+            if o == 1 and (lod == 0 or r.random() < .6) and len(P) > 3: a, b = P[0].lerp(P[1], .3), len(P) - 1; pillow(m, r, lambda t, P=P, R_=R_: along(P, .06 + .80 * min(1, max(0, t)))[0] + V(0, R_[0] * (1 - t) * .8, 0), R_[0] * .75 + .012, .03 + R_[0] * .5, [5, 2][lod])
+        for p, d, u, z, l, g in S[::[1, 4][lod]]: twig(m, p - d * z * .25, d, (u + rv(r) * .3).normalized(), z * [1.25, 2.1][lod], z * [.50, .90][lod], mul(mixc(*ice, r.random()), lerp(.80, 1.02, g)))
+        return m
+    return make
+def snowdwarf(): # creeping pine, half buried: boughs that fan out from every cushion
+    r = rng('dwarf'); P = [(V(math.cos(k * 2.4) * .52 * math.sqrt(k), .34 + r.uniform(-.10, .24) - .024 * k, math.sin(k * 2.4) * .46 * math.sqrt(k)), r.uniform(.60, .84), r.uniform(.42, .60)) for k in range(12)]
+    def make(lod):
+        m = M(); q = rng('snowdwarf', lod)
+        if lod == 2: far_crown(m, [(c, a, h * 1.05) for c, a, h in P], (.70, .74, .76)); return m
+        for c, a, h in P[:: 1 + lod]: limb(m, curve(V(0, -.2, 0), V(c.x * .5, .08, c.z * .5), c, [3, 1][lod]), [.05, .04, .03, .015] if lod == 0 else [.05, .02], [5, 3][lod], (.36, .25, .18))
+        for c, a, h in P:
+            for k in range([26, 8][lod]): u = (k + .5) / [26, 8][lod]; d = (ang(k * 2.4) * (.25 + u) + V(0, 1.15 - 1.25 * u, 0) + rv(q) * .2).normalized(); z = a * q.uniform(.75, 1.1); twig(m, c + ang(k * 2.4) * a * .12, d, (V(0, 1, 0) - ang(k * 2.4) * .4 + rv(q) * .3).normalized(), z, z * [.42, .62][lod], mul(mixc(*FIRG, q.random()), q.uniform(.7, 1.05)))
+            if lod == 0: mound(m, q, c + V(0, h * .30, 0), ang(q.uniform(0, TAU)), a * .30, a * .38, h * .22, lod)
+        return m
     return make
 def dwarfpine(): # haimatsu: creeping pine above the tree line
     r = rng('dwarf'); P = [(V(math.cos(k * 2.4) * .52 * math.sqrt(k), .50 + r.uniform(-.12, .28) - .030 * k, math.sin(k * 2.4) * .46 * math.sqrt(k)), r.uniform(.50, .74), r.uniform(.42, .60)) for k in range(12)]
@@ -833,7 +889,7 @@ for v in (0, 1):
     plant(f'camphor{v}', camphor(v), [(11.6, 11.6), (10.6, 11.5)][v], [15.2, 13.0][v], (36, 130, 2500), 'forest,natural,tree,canopy,wide', [.75, .62][v])
     plant(f'beech{v}', beech(v), [(8, 8), (7, 7)][v], [21.5, 18][v], (34, 125, 2500), 'forest,hills,natural,tree,tall', [.46, .38][v])
     plant(f'cherry{v}', cherry(v), [(6, 6), (4.4, 4.4)][v], [7.4, 8.0][v], (32, 125, 2000), 'trad,garden,tree,blossom', [.31, .27][v], 2.5)
-    plant(f'snowfir{v}', snowfir(v), [(3, 3), (1.9, 1.9)][v], [15.2, 7.2][v], (30, 115, [2300, 1700][v]), 'snow,mountain,tree,conifer', [.30, .15][v])
+    plant(f'snowfir{v}', snowfir(v), [(3, 3), (2, 2)][v], [15.8, 7.8][v], (27, 105, [2300, 1700][v]), 'snow,mountain,tree,conifer', [.27, .15][v])
 plant('fanpalm0', fanpalm(), (1.9, 1.9), 8.4, (30, 125, 1700), 'tropical,suburb,tree,palm', .19)
 plant('banana0', banana(), (2.5, 2.5), 4.4, (26, 110, 900), 'tropical,garden,tree', .17, 2.5)
 plant('treefern0', treefern(), (2.8, 2.8), 4.9, (26, 110, 1500), 'tropical,natural,tree,understorey', .17, 3.5)
@@ -891,4 +947,9 @@ plant('log1', log(1), (1.8, .5), .7, (20, 100), 'forest,hills,coast,natural,wood
 plant('stump1', stump(1), (.7, .7), 1.2, (20, 100), 'forest,hills,natural,wood', lods=2, boxes=[(0, 0, .32, .32, -.3, .80)])
 for v in range(3): rock(f'mossrock{v}', mossrock(v), [(.5, .5), (1.4, 1.1), (2.6, 2.2)][v], [.4, .8, 1.6][v], [(24, 110, 400), (28, 140, 700), (32, 180, 1100)][v], 'forest,natural,trad,boulder,moss', [[(0, 0, .30, .30, -.4, .30)], [(0, 0, .68, .66, -.5, .62), (.95, .45, .28, .28, -.4, .25)], [(0, 0, 1.25, 1.2, -.5, 1.2), (1.75, .75, .55, .55, -.5, .5), (-1.55, 1.15, .33, .33, -.4, .3)]][v], plant=True)
 for v in range(3): rock(f'stones{v}', loose_stones(v), [(1.15, .4), (.95, .95), (.9, .75)][v], [.08, .1, .22][v], [(14, 55), (14, 60), (20, 95)][v], ['track,verge,river,pebble', 'track,coast,river,pebble', 'track,forest,hills,stone'][v], [], lods=2)
+for v in (2, 3): plant(f'snowfir{v}', snowfir(v), [(3.6, 3.6), (1.3, 1.3)][v - 2], [12.6, 4.2][v - 2], [(27, 105, 2200), (22, 90, 1200)][v - 2], 'snow,mountain,tree,conifer' + ['', ',young'][v - 2], [.31, .09][v - 2])
+for v in (0, 1):
+    plant(f'snowpine{v}', snowpine(v), [(4, 4), (2.2, 2.2)][v], [12, 5.8][v], [(32, 115, 2100), (28, 105, 1400)][v], 'snow,mountain,tree,pine' + ['', ',young'][v], [.29, .16][v])
+    plant(f'snowbirch{v}', snowbirch(v), [(3.2, 3.2), (2, 2)][v], [13, 7][v], [(32, 115, 1800), (28, 105, 1300)][v], 'snow,mountain,tree,birch' + ['', ',young'][v], [.18, .09][v])
+plant('snowdwarf0', snowdwarf(), (2.2, 2.0), 1.5, (24, 95, 800), 'snow,mountain,shrub,pine')
 done()

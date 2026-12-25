@@ -62,6 +62,7 @@ fragment float4 glassFS(GVary i [[stage_in]], SCENE_PARAMS) {
   through *= 1 - blade; o *= 1 - blade; return float4(min(o, 100.0), 1 - through); }
 // Foliage cards: 1 cedar spray (u across, v along the branch), 2 maple leaves, 3 oval leaves (one per uv unit). Far away the gaps close so trees keep their mass.
 inline bool leafCut(texture2d_array<float> A, uint kind, float2 uv, float2 fw) {
+  if (kind == 7) { float2 q = firAt(uv); return q.x < 1 && (q.x < .18 || abs(fract(q.y) - .5) < .34 - .14 * q.x + saturate(fw.y * 26 - .25)); } if (kind == 8) kind = 3;
   if (kind == 3 && max(fw.x, fw.y) < .7) { float2 q = leafAt(uv); return q.x >= 0 && A.sample(sRepeatT, q, L_LEAVES, level(log2(max(max(fw.x, fw.y) / 3 * Q_TEX, 1.0)))).a > .45; }
   if (kind == 1) { float ax = abs(uv.x), w = pow(saturate(1 - uv.y), .65) * min(1.0, .45 + uv.y * 2.2); if (ax > w) return false; if (ax < .03) return true; float s = (uv.y - ax * .30) * 15 + (uv.x > 0 ? .5 : 0), q = ax / w, blur = fw.y * 15 + fw.x * 5; float f = abs(fract(s) - .5), tooth = .10 * abs(fract(ax * 17) - .5) * saturate(1.5 - fw.x * 17); return f < .40 - .24 * q * q + tooth + saturate(blur * .7 - .22) * .4; }
   if (kind >= 4) { // whole trees seen from afar: 4 cedar, 5 broadleaf, 6 pine

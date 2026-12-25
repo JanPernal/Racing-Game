@@ -41,7 +41,7 @@ The world builder picks models by *kind*, *tags* and footprint, so the numbers g
 | METAL, GALV, VPAINT, RUST (0 flat, 1 corrugated) | METAL: glow | painted metal, galvanised steel, gloss paint, rusted steel |
 | GLASS, EMISSIVE (par = brightness 10–120, vertex colour), LAMP | | clear dark pane, light source |
 | SIGN | brightness 20–60 | picture from the sign atlas: `uv=sign_uv(kind, i)` with kind 0 vertical neon 1:4 (16), 1 horizontal 4:1 (16), 2 billboard 1:1 (4), 3 road sign 2:1 (4) |
-| BARK, LEAF (0 plain, 1 needles, 3 leaf cluster; far silhouettes cut out of one card: 4 conifer, 5 broad crown, 6 pine) | | plants, see `cedar`, `broad` in tools/make_assets.py |
+| BARK, LEAF (0 plain, 1 needles, 3 leaf cluster; far silhouettes cut out of one card: 4 conifer, 5 broad crown, 6 pine; under snow: 7 a fir bough with side twigs and needles, 8 leaf cluster. On 7 and 8 the shader lays snow wherever a face is seen from above) | | plants, see `cedar`, `broad` in tools/make_assets.py |
 | ROCK, SAND, SNOW, BALLAST, WATER, FALLS (uv.y runs down the fall in metres) | | nature |
 | RUBBER, PLASTIC, SIDEWALK, SCAN (layer) | | |
 

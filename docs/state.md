@@ -21,7 +21,7 @@ The title screen offers Shuto Circuit (3 laps), Bayshore Expressway (1 lap), fre
 - Driving in `physics.cpp`: ABS in every assist level (setting), clutch open while the handbrake is pulled so the revs follow the throttle, manual gearbox (gear 0 neutral, -1 reverse), nitro (`Car::nitro`), slipstream (`World::draught`).
 - The handbrake drags the rear tyres instead of locking them, and in that slide the wheel sets how far the tail hangs out: the block `if (hb && nc >= 3 ...)` in `stepCar`, milder in SIMULATION. `physics_test` steers such slides with every car. For four seconds after it (`slideT`) the steering help also works against the growth of the angle; without that, holding opposite lock spun the car the other way. `Car::carry` keeps the car going the way it went when the slide began and only then lets the path bend towards the nose.
 - Computer drivers never break guard rails (`World::smash`) and slow down when they run wide (`aiDrive`).
-- Arrows on the road: `nav.cpp` `ahead()` plans the speed for the bends, closed crossings and slower cars ahead from the car's real brakes; `life.cpp` draws them. They know nothing of red traffic lights. Setting `road_arrows`.
+- Arrows on the road: `nav.cpp` `ahead()` plans the speed for the bends and closed crossings from the car's real brakes; other cars do not count, on the owner's wish; `life.cpp` draws them. They know nothing of red traffic lights. Setting `road_arrows`.
 - Sense of speed: settings `speed_shake`, `speed_blur`, `speed_view`, `speed_wind`.
 - `CARS` in `physics.cpp`: every car's name, body, engine note, weight, wheelbase and drive split. Their models: see Cars.
 - `src/track.cpp`: loads the map file (roads, land, regions) and works out rails, road ends and the ground under a wheel.
@@ -185,6 +185,13 @@ DirectX 12 with ray tracing, the same picture as here, and a basic version on Di
 - Passed: the four tests in both builds, `--soak`, the Windows cross-build. `world.nsl` baked again; `assets/windows/light.nsl` and the reference pictures in `docs/reference/mac` still show the world before.
 - `--bench` in the suburb at 21:00, five runs each, alternated: before 22.4 to 30.7 ms (median 24.3), now 22.8 to 39.0 ms (median 31.0). The runs scatter too much to say how much is the houses and how much a warm chip; the view draws 1.33M instead of 0.87M triangles, so some cost is likely. Measure again on a cool machine.
 - Not tested: Windows on a real PC, driving by a person. Not reviewed independently.
+
+## Status, 2026-12-25 (snowy trees, arrows)
+
+- The arrows on the road no longer count other cars, only bends and closed crossings.
+- The snowy mountains have new trees, all made by `tools/world/nature.py`: four firs, two pines, two birches in hoarfrost, a creeping pine. Their boughs are bent cards from which the shader cuts side twigs and needles (`firAt`, LEAF kind 7; kind 8 is the leaf cluster). It lays snow on every face that is seen from above, so one card is white on top and green below. Near trees also carry rolls of snow (`pillow`, `mound`), far ones are 15 large boughs.
+- Cost on the High Pass, `--bench --roam 4` alternated with the version before: about 1.2 ms more per frame (24.8 and 26.1 against 24.0 and 24.6 ms on a warm chip), nearly all in `gbuffer`.
+- Passed: the four tests in both builds, `--check` (0 of 222,548 samples blocked, 0 sudden stops, 540 traffic cars), `--soak`, the Windows cross-build. Not tested: the new HLSL (`firAt` in `basic.hlsl` and in the translated file) in Microsoft's shader compiler, and the trees in the simple renderer.
 
 ## Status, 2026-12-25 (seven modelled cars, districts, nature)
 
