@@ -155,7 +155,7 @@ struct Frame {
   vector_float4 gradeLo, gradeHi, gradeMid; // colour grading: tint of the shadows + contrast, tint of the highlights + saturation, x picture brightness, y fade of blacks
   vector_float4 carFwd, carUp;    // player's car body
   vector_float4 cabin;            // player's car: x engine speed 0 to 1, y km/h, z dirt, w 1 while the camera sits in the driver's seat
-  vector_float4 loose;            // player's car: how far the front (x) and rear (y) bumper hangs down
+  vector_float4 loose;            // player's car: how far the front (x) and rear (y) bumper hangs down; z 1 while the picture is that of a dashcam
   vector_float4 dent[MAX_DENT], dentDir[MAX_DENT]; // dents in the player's car: place + depth, direction
   vector_float4 probeWin;         // what the fine probes cover: x0, z0, x1, z1
   vector_uint4 marks;             // x number of scratches on the player's car

@@ -8,7 +8,7 @@ enum Code : int { C_NONE = 0, K_SPACE = 32, K_ENTER = 128, K_ESC, K_TAB, K_BACK,
   M_LEFT, M_RIGHT, M_MIDDLE, M_4, M_5, M_WUP, M_WDOWN, M_XL, M_XR, M_YU, M_YD, // the last four: moving the mouse, or a finger on the touchpad
   P_A, P_B, P_X, P_Y, P_LB, P_RB, P_LT, P_RT, P_L3, P_R3, P_UP, P_DOWN, P_LEFT, P_RIGHT, P_MENU, P_VIEW, P_SHARE, P_TOUCH, P_PAD1, P_PAD2, P_PAD3, P_PAD4, P_LXL, P_LXR, P_LYU, P_LYD, P_RXL, P_RXR, P_RYU, P_RYD, CODES };
 inline bool isPad(int c) { return c >= P_A && c < CODES; } inline bool isMouse(int c) { return c >= M_LEFT && c < P_A; }
-enum Action { A_LEFT, A_RIGHT, A_GAS, A_BRAKE, A_HAND, A_GEARUP, A_GEARDOWN, A_NITRO, A_LOOKL, A_LOOKR, A_LOOKU, A_LOOKD, A_BACK, A_CAMERA, A_HORN, A_BEAM, A_BLINKL, A_BLINKR, A_HAZARD, A_RESET, A_MAP, A_PHOTO, A_ASSIST, A_NEXT, A_STATS, A_PAUSE, ACTIONS };
+enum Action { A_LEFT, A_RIGHT, A_GAS, A_BRAKE, A_HAND, A_GEARUP, A_GEARDOWN, A_NITRO, A_LOOKL, A_LOOKR, A_LOOKU, A_LOOKD, A_BACK, A_CAMERA, A_HORN, A_BEAM, A_BLINKL, A_BLINKR, A_HAZARD, A_RESET, A_MAP, A_PHOTO, A_ASSIST, A_NEXT, A_STATS, A_HIDE, A_PAUSE, ACTIONS };
 struct ActionInfo { const char* key; const char* name; int code[3]; }; extern const ActionInfo ACTION[ACTIONS]; // key: in the settings file; code: two keys or mouse inputs, one on the controller
 struct Binds {
   int code[ACTIONS][3]; Binds() { reset(); } void reset(); bool operator==(const Binds& b) const;
@@ -18,7 +18,7 @@ struct Binds {
 std::string codeName(int c, int style); void learnKey(int c, char printed); // the keyboard may be lettered differently
 struct Tuning { float left = .08f, right = .12f, trigger = .04f, curve = 1.4f, steer = 1, mouse = 1; }; // dead zones as parts of the travel; curve: exponent of the steering stick
 struct Input { float steer = 0, throttle = 0, brake = 0; bool handbrake = false, lookBack = false, nitro = false, horn = false; f2 look{0, 0}, drag{0, 0}; bool grab = false; // held; look: right and up; grab: the right mouse button turns the camera, by drag radians since the last frame
-  bool confirm = false, pause = false, quit = false, reset = false, camera = false, stats = false, debug = false, assist = false, travel = false, map = false, back = false, photo = false, pad = false, beam = false, blinkL = false, blinkR = false, hazard = false; int shift = 0, menu = 0, side = 0, page = 0; f2 mouse{-1, -1}, pan{0, 0}; float zoom = 0; bool click = false, wipe = false, full = false, better = false; double at = 0; // from confirm on they happen once
+  bool confirm = false, pause = false, quit = false, reset = false, camera = false, stats = false, debug = false, assist = false, travel = false, hide = false, map = false, back = false, photo = false, pad = false, beam = false, blinkL = false, blinkR = false, hazard = false; int shift = 0, menu = 0, side = 0, page = 0; f2 mouse{-1, -1}, pan{0, 0}; float zoom = 0; bool click = false, wipe = false, full = false, better = false; double at = 0; // from confirm on they happen once
   int pressed = C_NONE, style = -1; };                              // pressed: the last thing that went down, for binding; style: -1 keyboard and mouse, 0 Xbox, 1 PlayStation
 class Devices { // the state of everything that can be pressed, filled in as events arrive
  public:

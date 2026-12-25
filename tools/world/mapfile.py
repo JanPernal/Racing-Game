@@ -114,7 +114,7 @@ def picture(path, H, T_, box=None, b16=None):
 
 if __name__ == '__main__':                        # python3 tools/world/mapfile.py [picture.png] -> assets/map/map.bin, about a minute
     import net, pickle; sys.setrecursionlimit(100000); quiet = lambda *a: None
-    H, b, _ = height.land(); R = net.build(region=biome.region, open_=biome.open_, ground=lambda q, H=H: bilinear(H, q[:, 0], q[:, 1], 4.)) + height.rivers()
+    H, b, _ = height.land(); R = net.build(region=biome.region, open_=biome.open_, land=biome.land, ground=lambda q, H=H: bilinear(H, q[:, 0], q[:, 1], 4.)) + height.rivers()
     for _ in range(2): o = height.solve(R, H, b, quiet, True); H = height.lean(H, o, R)
     H = height.ridges(H, o, R); o = height.solve(R, H, b); br, tu = structures(R, o); F = fine(R, o, br, tu); h, edge = sculpt(H, F); h = height.peaks(h, b, F); g_ = -HALF + np.arange(N) * 4.; XX, ZZ = np.meshgrid(g_, g_)
     for x0, z0, x1, z1, y in height.PADS: h[(XX >= x0) & (XX <= x1) & (ZZ >= z0) & (ZZ <= z1)] = y - .2

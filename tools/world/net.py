@@ -266,10 +266,10 @@ def shoot(roads, region, seed=5):
                 s += step
         front = born
     return new
-def connect(roads, open_, ground, log=print):
+def connect(roads, open_, ground, log=print, land=None):
     """Leads streets that end blind on into the network: in a bend into another blind street, or square onto the side of a road nearby.
     open_(x, z): may a street run here; ground(points): height of the land."""
-    wanted = {r.name for r in roads if getattr(r, 'dead', False)}; turned = [r for r in roads if r.kind == 'main' and not r.loop and r.origin not in wanted and r.end[0] and r.end[0].t == 'dead' and r.end[1] and r.end[1].t != 'dead']
+    wanted = {r.name for r in roads if getattr(r, 'dead', False)}; late = {r.name for r in roads if getattr(r, 'late', False)}; turned = [r for r in roads if r.kind == 'main' and not r.loop and r.origin not in wanted and r.end[0] and r.end[0].t == 'dead' and r.end[1] and r.end[1].t != 'dead']
     def flip(r): r.p = r.p[::-1].copy(); r.end = r.end[::-1]; moved(r, r)
     def moved(old, new):                          # what ended on the old line now ends on the new one
         for q in roads:
@@ -277,7 +277,7 @@ def connect(roads, open_, ground, log=print):
                 if E and E.t == 'T' and E.host is old: _, E.s, E.side, _ = project(new, q.p[-1 if i else 0]); E.host = new
         TEES[id(new)] = TEES.get(id(new), []) + TEES.pop(id(old), []) if old is not new else TEES.get(id(new), [])
     for r in turned: flip(r)                      # worked on from their blind end
-    blind = [r for r in roads if r.kind in ('main', 'small') and not r.loop and r.origin not in wanted and r.end[1] and r.end[1].t == 'dead']; total = len(blind); done = [0, 0]
+    blind = [r for r in roads if r.kind in ('main', 'small') and not r.loop and r.origin not in wanted | late and r.end[1] and r.end[1].t == 'dead']; total = len(blind); done = [0, 0]
     line = {}                                     # per road: samples every 4 m, direction, distance along it
     def put(r): q = resample(r.p, 4, r.loop); line[id(r)] = (r, q, tang(q, r.loop), np.arange(len(q)) * length(r) / max(len(q) - (0 if r.loop else 1), 1))
     for r in roads: put(r)
@@ -339,14 +339,69 @@ def connect(roads, open_, ground, log=print):
         else:
             r.p = resample(np.vstack([p[:-1], q[:-1], cut(o, 0, tail)[::-1]]), 4); r.end[1] = o.end[0]; blind.remove(o); roads[:] = [x for x in roads if x is not o]; line.pop(id(o)); moved(o, r); done[0] += 1
         moved(r, r); put(r)
+    log('blind streets:', total, 'of them', 2 * done[0], 'joined in pairs,', done[1], 'led to a road,', len(blind), 'left')
+    # What is left stands on steep or crowded ground: a road that may wind looks for its own way down, on a grid of places and directions.
+    G_, D_ = 10., 16; dirs = np.stack([np.cos(np.arange(D_) * 2 * math.pi / D_), np.sin(np.arange(D_) * 2 * math.pi / D_)], 1)
+    def wind(r, steep, reach):
+        L = length(r); e = r.p[-1]; n = int(reach / G_); m = 2 * n + 1; ax = (np.arange(m) - n) * G_; X, Z = np.meshgrid(ax + e[0], ax + e[1]); cell = np.stack([X.ravel(), Z.ravel()], 1); H = ground(cell); free = np.array([bool(land(*c)) for c in cell]); goal = {}
+        for o, q, t, l in line.values():
+            k = np.hypot(*(q - e).T) < reach * 1.5
+            if o is r: k &= l < L - 60
+            if not k.any(): continue
+            lim = HW[o.kind] + (13 if o.kind in GRADE else 16)
+            for a in range(0, len(cell), 4000): free[a:a + 4000] &= (np.hypot(cell[a:a + 4000, None, 0] - q[k][None, :, 0], cell[a:a + 4000, None, 1] - q[k][None, :, 1]) > lim).all(1)
+            if o is r or o.kind not in ('main', 'small') or o.host_ is r: continue
+            M = length(o); busy = [E.s for x in roads for E in x.end if E and E.t == 'T' and E.host is o]
+            for i in np.nonzero(k & (((l > 34) & (l < M - 34)) | o.loop))[0][::2]:
+                if any(abs(l[i] - x) < 34 for x in busy): continue
+                for sd in (1, -1):
+                    nn = left(t[i]) * sd; c = q[i] + nn * (HW[o.kind] + 24); u, v = int(round((c[0] - e[0]) / G_)) + n, int(round((c[1] - e[1]) / G_)) + n
+                    if 0 <= u < m and 0 <= v < m: goal.setdefault(v * m + u, []).append((o, l[i], q[i], nn))
+        import heapq; best_, prev_, heap = {}, {}, []
+        for back in (0, 20, 40, 60, 85, 110, 150, 200):
+            if back and L - back < max(last(r), 40): break
+            b, v = at(r, L - back); u, w = int(round((b[0] - e[0]) / G_)) + n, int(round((b[1] - e[1]) / G_)) + n; s = ((w * m + u), int(round(math.atan2(v[1], v[0]) / (2 * math.pi / D_))) % D_); c = .4 * back
+            if c < best_.get(s, 1e9): best_[s] = c; prev_[s] = back; heapq.heappush(heap, (c, s))
+        hop = [[(int(round(dirs[k][0] * f)), int(round(dirs[k][1] * f))) for k in range(D_)] for f in (2.24,)][0]
+        while heap:
+            c, s = heapq.heappop(heap)
+            if c > best_[s]: continue
+            i, k = s; u, w = i % m, i // m
+            for o, l_, q0, nn in goal.get(i, ()):
+                if -(dirs[k] @ nn) < .8: continue
+                p, x = [], s
+                while isinstance(prev_[x], tuple): p.append(cell[x[0]]); x = prev_[x]
+                back = prev_[x]; b, v = at(r, L - back); p = [q0 + nn * a for a in (HW[o.kind], HW[o.kind] + 8, HW[o.kind] + 16)] + p; q = resample(np.array([b] + [b + v * 8] + p[::-1]), 4)
+                if len(q) < 8: continue
+                f = smooth(q, 9, 4, False); f = np.vstack([f[:-4], q[-4:]]) if len(q) > 12 else q; f = resample(f, 4)
+                w_ = np.vstack([cut(r, 0, L - back)[:-1], f]); z = resample(w_, 8); far = np.hypot(z[:, None, 0] - z[None, :, 0], z[:, None, 1] - z[None, :, 1]) + 1e3 * (np.abs(np.arange(len(z))[:, None] - np.arange(len(z))[None]) < 7)   # nor may it cross itself
+                if radius(f) > 9 and far.min() > 22: return c, back, f, o, l_
+            for dk in (0, 1, -1):
+                k2 = (k + dk) % D_; u2, w2 = u + hop[k2][0], w + hop[k2][1]
+                if not (0 <= u2 < m and 0 <= w2 < m): continue
+                j = w2 * m + u2
+                if not free[j]: continue
+                d = math.hypot(*hop[k2]) * G_; g = abs(H[j] - H[i]) / d
+                if g > steep: continue
+                c2 = c + d * (1 + (g / .11) ** 2 + (.35 if dk else 0)); s2 = (j, k2)
+                if c2 < best_.get(s2, 1e9): best_[s2] = c2; prev_[s2] = s; heapq.heappush(heap, (c2, s2))
+        return None
+    left_ = blind + [r for r in roads if getattr(r, 'origin', None) in late and not r.loop and r.end[1] and r.end[1].t == 'dead']; found = 0
+    for r in left_:
+        for o in roads: o.host_ = next((E.host for E in o.end if E and E.t == 'T' and E.host is r), None)
+        w = None
+        for steep, reach in ((.20, 420), (.30, 420), (.30, 800), (.42, 800)):
+            w = w or wind(r, steep, reach)
+        if not w: log('  still blind', r.name, r.p[-1].round()); continue
+        c, back, q, o, s = w; r.p = resample(np.vstack([cut(r, 0, length(r) - back)[:-1], q]), 4); r.end[1] = End('T', o, project(o, q[-1])[1], project(o, q[-2])[2]); TEES.setdefault(id(o), []).append(r.end[1]); moved(r, r); put(r); found += 1; log('  led on', r.name, r.p[-1].round(), 'to', o.name, round(length(r)), 'm')
     for r in turned: flip(r)
-    log('blind streets:', total, 'of them', 2 * done[0], 'joined in pairs,', done[1], 'led to a road,', len(blind), 'left'); return roads
+    log(len(left_), 'more on difficult ground,', found, 'of them led on'); return roads
 # ------------------------------------------------------------------ whole network
 CLOVER = [('Shuto Ring', 'West Kaigan Highway'), ('Shuto Ring', 'Neon Highway')]
 TRUMPET = [('West Kaigan Highway', 0, 'Yama Highway'), ('Neon Highway', 0, 'Yama Highway'), ('Yama Highway', 1, 'Neon Highway'), ('Hills Highway', 0, 'Yama Highway'), ('Hills Highway', 1, 'Neon Highway'), ('Neon Highway', 1, 'Shuto Ring')]
 DIAMOND = [('Shuto Ring', 'Pine Valley Road'), ('Shuto Ring', 'Temple Highway', (1155, 640)), ('Shuto Ring', 'Lake Avenue'), ('Shuto Ring', 'Garden Avenue', (570, 815)), ('Shuto Ring', 'Ring West'), ('Shuto Ring', 'Kitsune Pass', (1103, 405)), ('Shuto Ring', 'South Avenue'),
     ('Yama Highway', 'Summit Avenue'), ('Yama Highway', 'Wind Farm Road'), ('Hills Highway', 'Skyline Boulevard'), ('Yama Highway', 'Riverside Avenue'), ('Yama Highway', 'Stadium Road'), ('West Kaigan Highway', 'Lake Avenue'), ('Neon Highway', 'Riverside Avenue')]
-def build(verbose=True, region=None, open_=None, ground=None):
+def build(verbose=True, region=None, open_=None, ground=None, land=None):
     roads, rings = load(); log = print if verbose else (lambda *a: None)
     for n, x, z, rad in rings: a = np.arange(0, 2 * math.pi, 4 / rad); roads.append(Road('ring', n, np.stack([x + rad * np.cos(a), z + rad * np.sin(a)], 1), True))   # clockwise seen from above with z to the south: left-hand traffic
     for r in roads:
@@ -394,7 +449,7 @@ def build(verbose=True, region=None, open_=None, ground=None):
         if not done: log('NO DIAMOND', a, b)
     roads += ramps
     if region: st = shoot(roads, region); log(len(st), 'local streets', round(sum(map(length, st)) / 1000, 1), 'km'); roads += st
-    if open_: connect(roads, open_, ground, log)
+    if open_: connect(roads, open_, ground, log, land)
     return roads
 
 if __name__ == '__main__':

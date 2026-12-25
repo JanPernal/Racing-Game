@@ -22,7 +22,46 @@ struct FVary { float4 pos [[position]]; float2 uv; };
 vertex FVary fsVS(uint v [[vertex_id]]) { float2 p = float2((v << 1) & 2, v & 2); FVary o; o.pos = float4(p * float2(2, -2) + float2(-1, 1), 0, 1); o.uv = p; return o; }
 inline float3 tonemap(float3 c) { // fitted filmic curve with highlight desaturation
   const float3x3 A = float3x3(float3(.59719, .076, .0284), float3(.35458, .90834, .13383), float3(.04823, .01566, .83777)), B = float3x3(float3(1.60475, -.10208, -.00327), float3(-.53108, 1.10813, -.07276), float3(-.07367, -.00605, 1.07602)); c = MUL(A, c); c = (c * (c + .0245786) - .000090537) / (c * (.983729 * c + .432951) + .238081); return saturate(MUL(B, c)); }
+// The picture of a cheap camera behind the windscreen: a wide lens, a small sensor that burns out around lamps, glass with a film of water and dust. It reads the
+// half-size picture with the motion blur already in it, so softness costs nothing. F.loose.z is how far it is switched on, F.cloudCol.w how much of the sky is night.
+inline float3 dashGlow(texture2d<float> s, float2 u, float knee) { float3 c = s.sample(sClamp, u, level(0)).rgb; float l = lum(c); return c * min(max(l - knee, 0.0) / max(l, 1e-4), 1.0) / (1 + l * .02); }
+inline float2 dashLens(float2 d) { return d * (.918 + .100 * dot(d, d)) + float2(0, .010); }
+// Light to screen values as a cheap sensor does it: the sky runs full and the shade falls into black, by day as much as at night.
+inline float3 dashGrade(constant Frame& F, float ev, float day, float r2, float3 c) {
+  c *= ev * F.exposureBias; float l = lum(c); c *= mix(.42 + .66 * smoothstep(.0, .22, l), .40 + .68 * smoothstep(.0, .26, l), day);
+  { float hi = max(c.r, max(c.g, c.b)), sat = (hi - min(c.r, min(c.g, c.b))) / max(hi, 1e-4), low = 1 - smoothstep(.25, 2.5, l); float3 sodium = l * float3(1.66, .88, .40); c = mix(c, sodium, (1 - day) * (.30 + .55 * low) * smoothstep(.75, .20, sat)); } // whatever has no colour of its own takes that of the street lamps; signs keep theirs
+  c *= mix(float3(1.10, .97, .88), float3(1.0, 1.01, .97), day); c *= (1 - mix(.95, .80, day) * r2 * .62);
+  float gain = mix(1.15, 1.55, day); { float hot = max(lum(c) - 2.2, 0.0); c += hot * .10; } c = max(c, 0.0); float top = max(c.r, max(c.g, c.b)); c = mix(1 - exp(-c * gain), c * ((1 - exp(-top * gain)) / max(top, 1e-4)), .5 * (1 - .4 * day) * smoothstep(9.0, 2.5, l)); // the sensor simply runs full: lamps to white, painted things and signs keep some of their colour
+  l = lum(c); c = mix(float3(l), c, mix(1.16, .84, day)); c = pow(max(c, 0.0), 1.0 / 2.2); float3 q = saturate(c); return mix(c, q * q * (3 - 2 * q), mix(.62, .60, day)) + mix(float3(.016, .009, .005), float3(.012, .014, .017), day); }
+inline float3 dashcam(constant Frame& F, float ev, float2 suv, float2 px, texture2d<float> soft, texture2d<float> bloom) {
+  float asp = F.outRes.x / F.outRes.y, day = 1 - saturate(F.cloudCol.w), t = F.camPos.w, wet = saturate(F.rain); float2 d = (suv - .5) * float2(asp, 1); float r2 = dot(d, d); float2 g = dashLens(d);
+  float2 lim = float2(asp, 1) * .5; float2 e = abs(g) - lim + .055; float rim = smoothstep(.004, -.020, length(max(e, 0.0)) - .055 + min(max(e.x, e.y), 0.0)); // the edge of the lens, rounded and dark
+  for (int k = 0; k < 2; k++) { float n = k ? 13.0 : 7.0; float2 p = suv * float2(asp, 1) * n; int2 c = int2(floor(p)); float r0 = h21(c, 61 + k); float2 f = p - float2(c) - .5 - (float2(h21(c, 63 + k), h21(c, 67 + k)) * .5 - .25); float R = .07 + .11 * r0, r = length(f); if (r0 > .80 - .10 * wet && r < R) g -= f / n * (1 - r / R) * .35 * wet; } // drops on the glass bend what is behind them
+  float2 uv = g / float2(asp, 1) + .5, dir = d / max(length(d), 1e-4) / float2(asp, 1); float edge = smoothstep(.10, .95, r2), go = saturate(F.carVel.w / 45);
+  float along = .0019 + (.005 + .012 * go) * edge, side = .0017 + .0022 * edge; float j = ign(px, F.frame & 7) - .5; float2 across = float2(-dir.y / asp, dir.x * asp); float3 c = 0, w = 0;
+  for (int i = 0; i < 9; i++) { float q = (float(i) + .5 + j * .8) / 9 * 2 - 1, a = float(i) * 2.4; float2 u = uv + dir * (q * along) + across * (sin(a) * side) + float2(0, cos(a) * side); float3 k = float3(1 + .9 * q, 1, 1 - .9 * q) * exp(-q * q * 1.4); c += soft.sample(sClamp, u, level(0)).rgb * k; w += k; } c /= w; // red falls further out than blue
+  float knee = mix(1.1, 2.4, day) / max(ev, 1e-3); float3 halo = bloom.sample(sClamp, uv, level(0)).rgb, star = 0;
+  // Rays round lamps, and the long upright smear a wiper leaves; that one reads the picture the glow is made from, so few samples make it smooth. Where the glow is dim no lamp is near.
+  if (lum(halo) * ev > mix(.10, .5, day)) { const float2 ray[3] = {float2(.913, .408), float2(.103, .995), float2(-.810, .587)}; for (int k = 0; k < 3; k++) { float2 v = float2(ray[k].x / asp, ray[k].y) * .030; for (int i = 0; i < 4; i++) { float q = (float(i) + .5 + j) * .25, f = (1 - q) * (1 - q); star += (dashGlow(soft, uv + v * q, knee) + dashGlow(soft, uv - v * q, knee)) * f * .135; } }
+    float amp = (.25 + .9 * wet) * (1 - .85 * day) * .113; for (int i = 0; i < 9; i++) { float q = (float(i) + .5 + j * .7) / 9, f = (1 - q) * (1 - q) * amp; star += (dashGlow(bloom, uv + float2(0, .10 * q), knee * 1.6) + dashGlow(bloom, uv - float2(0, .10 * q), knee * 1.6)) * f; } }
+  const float3 warm = float3(1.10, .97, .80);
+  float gl = 0; for (int k = 0; k < 2; k++) { float n = k ? 9.0 : 4.6; float2 p = suv * float2(asp, 1) * n + float2(3.7, 1.3) * float(k); int2 id = int2(floor(p)); float r0 = h21(id, 71 + k); float r = length(p - float2(id) - .5 - (float2(h21(id, 73 + k), h21(id, 79 + k)) * .4 - .2)), R = .06 + .13 * r0; if (r0 > .66) gl += smoothstep(R, R * .82, r) * (.55 + .45 * smoothstep(R * .5, R, r)) * (r0 - .5); } // specks on the glass, out of focus
+  float3 veil = halo * mix(warm, float3(1), day * .7) * mix(.150, .035, day) * F.look.y + star * float3(1.05, .97, .88) * mix(.62, .14, day) + (halo * .050 + bloom.sample(sClamp, float2(.5, .42), level(0)).rgb * .022) * gl * mix(1.0, .35, day);
+  // Its processor sharpens far too much: dark and bright lines along every edge, but not where the lens itself is soft.
+  float keep = mix(.80, .92, day); float3 blur = dashGrade(F, ev, day, r2, c * keep + veil), fine = dashGrade(F, ev, day, r2, soft.sample(sClamp, uv, level(0)).rgb * keep + veil); c = blur + (fine - blur) * mix(1.0, 2.2, day) * (1 - .8 * edge) * (1 - .55 * go);
+  // Then the video is squeezed. A block keeps its mean and its slope, both in coarse steps; finer detail survives only where it is strong, less of it at speed and late after a key frame. Colour is kept per block.
+  float cell = 8 * max(F.outRes.y / 600, 1.0); float2 b = floor(px / cell), f = px / cell - b; float3 s4[4]; for (int k = 0; k < 4; k++) { float2 q = ((b + .25 + .5 * float2(float(k & 1), float(k >> 1))) * cell / F.outRes - .5) * float2(asp, 1); s4[k] = dashGrade(F, ev, day, r2, soft.sample(sClamp, uv + (dashLens(q) - dashLens(d)) / float2(asp, 1), level(0)).rgb * keep + veil); }
+  float3 mean = (s4[0] + s4[1] + s4[2] + s4[3]) * .25; float lm = lum(mean), gx = lum(s4[1] + s4[3] - s4[0] - s4[2]) * .5, gy = lum(s4[2] + s4[3] - s4[0] - s4[1]) * .5, l = lum(c);
+  float quant = (.024 + .034 * go) * (.7 + .6 * h21(int2(b), F.frame / 12)) * (.8 + .4 * fract(t * 1.6)), base = round(lm / quant * 2) * quant * .5 + round(gx / quant) * quant * (f.x - .5) * 2 + round(gy / quant) * quant * (f.y - .5) * 2, res = l - base; base += res * smoothstep(quant * .5, quant * 2.2, abs(res));
+  c = base + mix(c - l, mean - lm, .55);
+  float2 grain = floor(px / max(F.outRes.y / 540, 1.0)); float n0 = h21(int2(grain), F.frame) - .5, n1 = h21(int2(grain / 4), F.frame / 3) - .5; l = lum(saturate(c)); c += (n0 * .022 + n1 * .010) * (1.2 - l) * mix(1.0, .6, day); // noise that compression has already smeared into small blocks
+  return max(c, 0.0) * rim; }
 fragment float4 finalFS(FVary i [[stage_in]], constant Frame& F [[buffer(0)]], const device ExposureState& E [[buffer(1)]], texture2d<float> src [[texture(0)]], texture2d<float> bloom [[texture(1)]], texture2d_array<float> texA [[texture(2)]], texture2d<float> lens [[texture(3)]]) {
+  if (F.loose.z > .5) { float3 k = dashcam(F, E.ev, i.uv, i.pos.xy, lens, bloom);
+#if Q_HDR
+    k = pow(k, 2.2) * (1 + (min(F.look.z, 1.6) - 1) * smoothstep(.9, 1.0, lum(k)));
+#endif
+    return float4(k * F.fade, 1); }
   float2 uv = i.uv, d = uv - .5; float asp = F.outRes.x / F.outRes.y; float t = F.camPos.w;
   if (F.lensRain > .01) { float2 g = 0; for (int l = 0; l < 2; l++) { float k = l ? 9.0 : 5.0; float2 p = float2(uv.x * asp, uv.y) * k; p.y -= t * (l ? .10 : .05) * (1 + F.carVel.w * .01); int2 c = int2(floor(p)); float2 f = p - float2(c) - .5; float r0 = h21(c, 41 + l); float2 o = float2(h21(c, 43 + l), h21(c, 47 + l)) * .6 - .3; f -= o; f.y *= .8; float life = fract(t * .13 + r0 * 5); float R = (.045 + .07 * r0) * smoothstep(0, .05, life) * smoothstep(1, .6, life); float r = length(f); if (r0 > .72 && r < R) g += -f / R * sq(1 - r / R) * .05; } uv += g * F.lensRain; }
   float ca = .0011 * dot(d, d) * 4; float3 c; c.r = src.sample(sClamp, uv - d * ca, level(0)).r; c.g = src.sample(sClamp, uv, level(0)).g; c.b = src.sample(sClamp, uv + d * ca, level(0)).b;

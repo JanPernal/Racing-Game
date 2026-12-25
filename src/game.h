@@ -22,7 +22,7 @@ class Game {
   // weather
   struct Sky { float rain, wet, haze, cloud, storm; }; Sky wx{1, 1, 1, .76f, 0}; int wxKind = 4, wxAuto = 4; float wxT = 100, flash = 0, boltT = 6; std::vector<float> rumble; void weather(float dt); static Sky skyOf(int kind);
   // time of day, in hours
- public: float hour = 21; float forceCloud = -1; bool holdTime = false; private: float hourNow() const; void clock(float dt); Daylight daylight() const;
+ public: float hour = 21; float forceCloud = -1; bool holdTime = false, bare = false; private: float hourNow() const; void clock(float dt); Daylight daylight() const;
   // marks on the player's car
   std::vector<std::array<f4, 2>> scratches; size_t scratchAt = 0; f3 scrapeA{0, 0, 0}, scrapeB{0, 0, 0}; float scrapeT = 9, scrapeK = 0; std::vector<std::array<f4, 2>> dents; f2 loose{0, 0}; float dirt = 0; void heal() { scratches.clear(); dents.clear(); loose = V2(0, 0); dirt = 0; } void bodywork(float dt);
   struct Body { f3 v{0, 0, 0}; float roll = 0, pitch = 0, heat[4] = {}; simd_quatf q = simd_quaternion(0.f, V3(0, 1, 0)); }; std::vector<Body> bodies; float lastThr = 0, popT = 0; int pops = 0; void cabins(FrameInput& f, int i, simd_quatf q, f3 o); void scratch(const Car& c, float dt);
@@ -33,7 +33,8 @@ class Game {
   int shotKind = -1, shotNo = -1; float shotLeft = 0, shotAge = 0, shotSide = 1, hiddenT = 0; f3 shotPos{0, 0, 0}, shotRel{0, 0, 0}, aim{0, 0, 0};
   struct Photo { f3 p{0, 0, 0}, v{0, 0, 0}; float yaw = 0, pitch = 0, roll = 0, fov = .8f, focus = 6, blur = .6f, ev = 0, keepHour = 0; bool wasPaused = false; } ph; bool photoPanel = true, padSeen = false; void endPhoto(); void photoMode(float dt, Input in); void photoAdjust(int k, int s); void photoHud(); void filmHud();
   // things knocked down
-  uint32_t pieceId = 0; float mendT = 0; void wreck(float dt); void spray(f3 p, f3 v, float size, float life, f4 col, float kind, float floor = -99);
+  uint32_t pieceId = 0; float mendT = 0, underT = 0, drown = 0; // underT: seconds the car has been covered by water; drown: how far the picture has faded on the way back to the road
+  void wreck(float dt); void spray(f3 p, f3 v, float size, float life, f4 col, float kind, float floor = -99);
   std::vector<float> frames; size_t frameAt = 0; double sampleAt = 0;
   void placeGrid(); void bookkeeping(float dt); void camera(float dt, const Input& in); void particles(float dt); void hud(); 
   void quad(f2 a, f2 b, f2 ua, f2 ub, f4 c, f4 p); void rect(f2 a, f2 sz, f4 c, float r = 0); void arc(f2 c, float r, float inner, float a0, float a1, f4 col); float text(const std::string& s, f2 p, float size, f4 c, int face = 0, int align = 0); void line(f2 a, f2 b, float w, f4 c);

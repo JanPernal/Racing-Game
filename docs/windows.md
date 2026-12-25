@@ -35,6 +35,12 @@ Start: 2.5 s (4.5 s with Streamline), the first one about 3 s longer because the
 
 ## Set up the PC
 
+The short way: double-click `Build for Windows.cmd`. It runs `tools/windows/build.ps1`, which fetches what is missing into `build/tools` after a question (exact versions, SHA-256 checked), builds into `build/windows` and offers to start the game. `-Yes` (put it first) asks nothing, `-Test` runs the tests, `-Dlss` adds NVIDIA's kit. CMake, Ninja and Python are taken from the PC if new enough; the compiler never is, because another version may round differently and the baked light then no longer fits. To move to a newer tool, change its address, checksum and size at the top of that file.
+
+Tested on the Mac only, with PowerShell 7 and stand-ins for the Windows programs: downloads that fail or are damaged, "no", a full build, a second one, a moved folder, tools already there, a mistake in the code. **Never run on Windows itself**, so not with PowerShell 5.1, the real tools or the real DLSS kit. The whole Windows program was compiled and linked on the Mac on 2026-12-25 with the same compiler version.
+
+By hand:
+
 Tools, all free. Ask the owner before downloading.
 
 - Git, CMake 3.24 or newer, Ninja, Python 3.
@@ -69,7 +75,7 @@ Use `cs_6_5`, `vs_6_5` or `ps_6_5` as `game.txt` says. `-Zpr` is required: Metal
 4. Build and look at the Mac version: `bake.h`, `settings.*`, `game.cpp` and `renderer.h` were changed behind `_WIN32` or `NS_PORTABLE`.
 5. `--pace`, `--soak`, `--near` and `--check` exist only on the Mac.
 6. A new release, with the owner's yes.
-7. Written on the Mac, never run here (the C++ passes a syntax check with MinGW, the HLSL was only generated): the mirrors (`gFSMirror`, drawn by `pMirror` in the G-buffer pass; `glimpse()` in `basic.hlsl`), the exposure that ignores a car right in front (it now reads depth and normals, textures 1 and 2) and the new dials in the cars. Look at `--cam 6` with a car behind, with every value of `mirrors`. Also the indicators on the car body, the motion of waterfalls, and all of the new input in `main_win.cpp`: XInput and PlayStation controllers side by side (the one last pressed counts), number pad and shift keys, mouse buttons let go outside the window.
+7. Written on the Mac, never run here (the C++ passes a syntax check with MinGW, the HLSL was only generated): the mirrors (`gFSMirror`, drawn by `pMirror` in the G-buffer pass; `glimpse()` in `basic.hlsl`), the exposure that ignores a car right in front (it now reads depth and normals, textures 1 and 2) and the new dials in the cars. Look at `--cam 6` with a car behind, with every value of `mirrors`. Also the indicators on the car body, the motion of waterfalls, and all of the new input in `main_win.cpp`: XInput and PlayStation controllers side by side (the one last pressed counts), number pad and shift keys, mouse buttons let go outside the window. Also the dashcam look (setting `dashcam`; `dashcam()` in `5_post.metal`, which reads the half-size picture at texture 3 of `finalFS`, and the short one in `basic.hlsl`, switched by `gradeMid.w`; both sharpen and draw video blocks, and both darken the shade by day), F1, and broken traffic lights, whose lenses must go dark in both versions.
 8. The world changed (last on 2026-12-24: through streets, the railway, courts, lamps): bake `assets/windows/light.nsl` again, see "The world is not quite the Mac's". Until then the game works out rougher light.
 
 ## How it works

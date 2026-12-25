@@ -60,7 +60,7 @@ Dynamic resolution reacts to missed refreshes, not GPU timestamps. Timestamps in
 - `height.solve` keeps roads apart in height, within a grade and within a crest radius for their speed. The `far` rules hold the same limits over 24, 72 and 216 m; without them it never converges and cars take off over motorway bridges.
 - `height.erode` cuts gullies into the high mountains; it leaves 45 m around every road alone.
 - `height.PADS`: flat ground for the airport and the port. Roads that end there have no end wall (`Net::onPad`).
-- `net.connect` leads blind side streets on: in a bend into another blind one, or square into a road nearby, never tighter than 15 m, steeper than the land allows or close to a motorway. Of 311 blind ends 30 are left: viewpoints and map edges (`[dead]` in `roads.txt`, Shuto Boulevard, Wind Farm Road) and streets shut in by a motorway, water or a slope.
+- `net.connect` leads blind side streets on: in a bend into another blind one, or square into a road nearby, never tighter than 15 m, steeper than the land allows or close to a motorway. Of 311 blind ends 30 are left: map edges and streets shut in by a motorway, water or a slope. Main and mountain roads that ended blind (`[late]` in `roads.txt`) are joined last, along a path searched on a 10 m grid in 16 directions (`wind`) that keeps to land, to the slope and clear of itself.
 - The Coast Line merges into the Loop Line at ground level under the West Kaigan Highway (`net.build`); its far end has buffer stops (`railway()` in `world.cpp`). A road that crosses a railway right beside a motorway goes over both.
 - Regions: neon city (neon signs in about a third of it), modern houses, suburbs, coast, nature, traditional, hills, high mountains, lake. `Game::daylight` grades each one.
 - Edges: sea in the west, mountains elsewhere, continued 5.6 km beyond the map.
@@ -81,7 +81,9 @@ Dynamic resolution reacts to missed refreshes, not GPU timestamps. Timestamps in
 
 - `Game::daylight` puts the sun and moon where they stand over Tokyo in late October; `Frame.key` is whichever lights the scene. The daytime sky is a small lookup table (`skyLut`). Daylight probes are baked once as sky visibility and scaled by the sky, so the clock can run freely.
 - Grading follows the light (`Frame.grade`), setting "Colour style". Lamps switch on by dusk (`lampOn`).
-- What can break has a `Stuff` and a `strength` (closing speed in m/s). Bridge and tunnel walls, buildings and poles are SOLID; every tree breaks, thicker trunks needing more speed (`TREES` in `physics.h`, about 15 to 50 km/h). Street lamps break and go out (`Scene::lampLog` links a lamp to its lights); lamps on bridges stay. `World::mend` puts things back after ten minutes (`MEND`), once they are out of sight.
+- What can break has a `Stuff` and a `strength` (closing speed in m/s). Bridge and tunnel walls, buildings and utility poles are SOLID; small rocks burst (ROCK), bamboo fences shatter (PANEL), traffic lights and sign masts shear off like lamps (POLE; their lenses belong to the prop and go dark with it); every tree breaks, thicker trunks needing more speed (`TREES` in `physics.h`, about 15 to 50 km/h). Street lamps break and go out (`Scene::lampLog` links a lamp to its lights); lamps on bridges stay. `World::mend` puts things back after ten minutes (`MEND`), once they are out of sight.
+- Water (`World::waterAt`, step of `Car` in physics.cpp): the car wades (`Car::wade`, share of its height under water), floats, paddles on at up to 19 km/h, fills up (`Car::soak`) and sinks after about 8 s. Covered for .3 s, `Game::update` fades to black over a second, puts it on the nearest road and fades in (`drown`).
+- F1 (`A_HIDE`) hides the interface and the road arrows (`Game::bare`); menus, replays and the finish still show.
 - A `Model` starts with its pure window triangles (`solid`), which are left out of the G-buffer and ray tracing; `glassFS` lays the panes over the picture.
 - Replays store 30 poses a second for 55 s and the moments things broke. They never touch the simulation: cars, wreckage and damage are restored afterwards, and `--soak` checks it. Traffic cones are not replayed.
 - Pictures from the photo camera go to `Pictures/Neon Shuto`.
@@ -89,13 +91,14 @@ Dynamic resolution reacts to missed refreshes, not GPU timestamps. Timestamps in
 
 ## Settings
 
+"Dashcam" (`S_DASHCAM`, off by default, `Frame.loose.z` in the shaders): `dashcam()` in 5_post.metal replaces the last pass: lens distortion, soft smeared picture, glow, stars and wiper smears round lamps, crushed blacks, sodium tint at night, black shade and a burnt-out sky by day. `dashGrade()` turns light into screen values; on its result the picture is sharpened too much (dark and bright lines along edges) and then squeezed like cheap video: every block of about 8 pixels at 600 lines keeps its mean and slope in coarse steps, finer detail stays only where it is strong, colour is kept per block, and all of it gets coarser with speed. By day `composite` also takes 45% off the light in the shade and half off signs, and `Game::fill` nearly switches off headlights outside tunnels (`sunk`). `Game::applySettings` also draws at 64% of the resolution and caps shadows, reflections, fog and detail, whatever the other settings say. The basic version has a shorter one in basic.hlsl.
 Texture filter, shadow, occlusion, reflection, fog and water levels are compiled into the shaders; a change rebuilds them in the background and swaps them in.
 Not built: tessellation and texture streaming. Surfaces are computed from small tiling textures, so everything fits in about 1 GB and there is nothing to stream.
 NVIDIA Reflex and DLSS (in the Windows version) and exclusive full screen do not exist on a Mac; "Low latency: on + boost" starts each frame as late as possible instead.
 
 ## Windows
 
-DirectX 12 with ray tracing, the same picture as here, and a basic version on Direct3D 11 for cards that cannot do that. State, setup, measurements and what was not tested: [windows.md](windows.md).
+DirectX 12 with ray tracing, the same picture as here, and a basic version on Direct3D 11 for cards that cannot do that. State, setup, measurements and what was not tested: [windows.md](windows.md). `Build for Windows.cmd` in the main folder fetches the tools and builds it on any PC.
 
 - On a Mac: llvm-mingw, `T` is its folder. `cmake -S . -B build/windows -DNS_PORTABLE=ON -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_CXX_COMPILER=$T/bin/x86_64-w64-mingw32-clang++ -DCMAKE_RC_COMPILER=$T/bin/x86_64-w64-mingw32-windres -DCMAKE_EXE_LINKER_FLAGS=-static -DNS_DXC=<folder with dxcompiler.dll> && cmake --build build/windows -j8 --target pack` makes `build/windows/Neon Shuto Windows.zip`.
 - `src/main_win.cpp`: window, keys, mouse, XInput, WASAPI, settings, log (`%LOCALAPPDATA%\Neon Shuto\log.txt`, shown in a message box when it stops).
@@ -106,7 +109,7 @@ DirectX 12 with ray tracing, the same picture as here, and a basic version on Di
 ## Tools (no window needed)
 
 - `--check`: finds anything solid standing on a road, then drives every road in the middle and along both edges looking for sudden stops. Run it after every map change.
-- `--intro` films the start, `--replay s` plays the last stretch back for s seconds, `--hour h` sets the clock, `--steer s t` drives by hand from second t.
+- `--intro` films the start, `--replay s` plays the last stretch back for s seconds, `--hour h` sets the clock, `--steer s t` drives by hand from second t, `--from x z degrees km/h` starts on open ground there, at full throttle straight on.
 - `--pads [s]`: every button of an imaginary controller through the whole input code, then live values of connected ones. `--press action s` (names as in the settings file) holds an action from second s in a `--shot`, `--drag x y` turns the camera with the right mouse button.
 - `--soak`: replays, a finished race, then ten simulated minutes of random driving and menu keys; fails on NaN, falling out of the world or too many instances.
 - `--roam 0-11` or `--course 0-1` with `--shot` and `--pace` picks the place.
@@ -136,6 +139,17 @@ DirectX 12 with ray tracing, the same picture as here, and a basic version on Di
 - Reflections (setting "ray traced"): every second pixel per frame, cars every pixel; `temporal` fills the gaps (alpha -1 in `reflRaw`).
 - Tried on the big map and dropped, no measurable gain: thinning distant trees (0.7M triangles fewer), drawing only the painted marks in view, 48 or 96 hiding buildings. The G-buffer has no single expensive group: buildings, props, leaves and cars cost about the same each.
 - `--bench` also prints simulation and encoding time, triangles per detail level and how many boxes buildings hid. The chip has no fan: compare versions by alternating runs, never one after the other.
+
+## Status, 2026-12-24 (dashcam look, water, more to break)
+
+- `--bench` in rain at night, 2136x1340, baked light, alternated twice: 14.3 and 14.6 ms sustained without the dashcam look, 9.9 and 10.2 ms with it (about 43% more frames). After the sharpening and the blocks were added (2026-12-25, sum of the fastest tenth of each pass, because other programs were busy): 16.1 ms without and 10.8 ms with it at night, 21.5 and 10.2 ms at 13 h; the last pass takes 2.8 to 3.5 ms of that.
+- Speed lost: a small rock 4 to 5 km/h, a bamboo fence 1.4 km/h, whatever the speed (18 to 144 km/h). Driving into the sea or the lake never brakes harder than 1.5 g; 24 of 24 drives end under water after 7 s or more. All in `physics_test`.
+- `--check`: 210,413 samples, 1 blocked (as before, Suburb Avenue s 3), 0 sudden stops.
+- Passed: the four tests in both builds, `--soak`, `--pads`, Metal API and shader validation with the look on and off.
+- The mesh changed and `assets/baked/world.nsl` was baked again. `assets/windows/light.nsl` was not: that needs a Windows PC.
+- An independent review found the dashcam look switching from day to night at one moment, long after dusk, and replays showing the bow wave in the wrong places; both fixed, with four smaller ones (photo during the fade, replay cameras under water, paddling in neutral, rescue of a car that got out).
+- Still blind: South Avenue at (2276, 691) and about ten short side streets in the city.
+- Not tested: driving by a person, Windows (syntax check only; the HLSL was never compiled).
 
 ## Status, 2026-12-24 (feel of speed, handbrake, through streets)
 
@@ -179,5 +193,5 @@ DirectX 12 with ray tracing, the same picture as here, and a basic version on Di
 - All 61 setting values render. Metal API validation clean in four scenes.
 - `--pace` on a warm chip, 3 s each, alternated with the version before: city 3 to 7% missed refreshes at scale 0.37 to 0.45 (before: 6 to 25% at 0.37 to 0.52); forest in low sun 6 to 14% at 0.37 to 0.40 (before, at night: 1 to 5% at 0.49). At night the two sustain about the same frame time; sunlight itself costs roughly 1.5 to 2 ms.
 - Not tested: a visible window (switching display modes, HDR on screen, measured latency), driving by a person, gamepad, sound by ear, live resize, Windows.
-- Known: traffic cars can pass through each other; race opponents do not see traffic, and share one performance level whatever their body; cones are not replayed; poles, lamps and buildings do not break.
+- Known: traffic cars can pass through each other; race opponents do not see traffic, and share one performance level whatever their body; cones are not replayed; utility poles and buildings do not break.
 - Ideas next: better car models, lamp depth and badges, Windows renderer, pedestrians, races on the pass.

@@ -3,7 +3,7 @@
 #include <atomic>
 #include <cstring>
 // What gives way when a car hits it hard enough, and what flies off. SOLID never does.
-enum Stuff : uint8_t { SOLID, STEEL, MASONRY, WOODY, CABINET, ARM, POLE }; // ARM: the barrier of a level crossing; POLE: a street lamp, which shears off at its foot and falls over
+enum Stuff : uint8_t { SOLID, STEEL, MASONRY, WOODY, CABINET, ARM, POLE, ROCK, PANEL }; // ARM: the barrier of a level crossing; POLE: a street lamp or traffic light, which shears off at its foot and falls over; ROCK: a boulder small enough to burst; PANEL: a bamboo fence
 struct Gate { f3 p, in; bool closed; }; // one barrier: where it stands and which way the lane it closes runs
 struct Collider { f2 c, ax, h; float y0, y1, bounce; float strength = 0; uint8_t stuff = SOLID; bool gone = false; int prop = -1; };  // vertical prism: centre, unit x axis, half extents (xz), y range
 // Every tree comes down if hit hard enough, the thicker its trunk the harder: from about 18 km/h for a sapling to 50 km/h for an old giant. trunk: half width of each kind at full size; foot: where it meets the ground, along the model's x.
@@ -27,7 +27,7 @@ struct Car {
   Wheel wh[4]; Controls in; float steer = 0, rpm = 1000, shiftT = 0, engineLoad = 0; int gear = 1; int assist = 1; bool reversing = false, braking = false; // assist 0: simulation, 1: sport, 2: full
   bool abs = true, manual = false; int shift = 0; bool computer = false; float clutch = 1, gas = 0, slideT = 0, slideA = 0, slideV = 0, tow = 0, towWant = 0, nitro = 1, boost = 0, nitroT = 0; int towLook = 0; bool nitroDry = false; // manual: gear -1 is reverse, 0 neutral; shift: change asked for; clutch 1: closed; tow: slipstream 0 to 1; nitro: what is left in the bottle; boost: how much of it is flowing; gas: how much of the push asked for has arrived; slideT: seconds in which a slide on the handbrake is still being caught, slideA, slideV: angle of the car to its path and how fast that grows; computer: driven by aiDrive
   float axleAngle = 0, slipRange = .15f; // direction of travel at the front axle, and the slip angle that full lock asks for
-  float impact = 0; float pushFrom = -9, pushLast = -9; f3 impactP{0,0,0}, impactN{0,1,0}; float scrape = 0; int hint = -1, road = -1; bool parked = false;
+  float impact = 0; float pushFrom = -9, pushLast = -9; f3 impactP{0,0,0}, impactN{0,1,0}; float scrape = 0; int hint = -1, road = -1; bool parked = false; float wade = 0, soak = 0; // wade: how much of its height is under water, 0 to 1; soak: how far it has filled with water
   int body = 0, model = 0;               // 0 sports car of shape `model`, 1 kei car, 2 + n: scene prop n
   int lane = -1, home = -1, laneDir = 1, look = 0; float laneS = 0, laneD = 0, laneV = 0, laneWant = 0, laneNow = 0; f3 laneVel{0,0,0}; uint32_t laneSeed = 1; float turnU = 1, turnL = 1; f3 turnP[2]{}, turnD[2]{}; bool laneLost = false; float laneTop = 12; // everyday traffic: follows road `lane` until something hits it
   // race bookkeeping
@@ -52,7 +52,7 @@ struct World {
   static constexpr float STEP = 1.0f / 480; float stepT = STEP, acc = 0, wetness = 1; void advance(float dt); void setRate(int hz) { stepT = 1.0f / float(hz); } // wetness 0 to 1: a dry road grips better
   template <class F> void nearby(float x, float z, F&& f) const { int k = cellOf(x, z); if (k >= 0) for (int i : grid[size_t(k)]) if (!cols[size_t(i)].gone) f(cols[size_t(i)]); }
   template <class F> void nearRails(float x, float z, F&& f) const { int k = cellOf(x, z); if (k >= 0) for (int i : railGrid[size_t(k)]) if (!rails[size_t(i)].gone) f(rails[size_t(i)]); }
-  float cameraClip(f3 from, f3 to) const; // fraction of the segment that is free of colliders
+  float waterAt(f3 p) const; /* height of the lake or the sea here, far below everything where there is none */ float cameraClip(f3 from, f3 to) const; // fraction of the segment that is free of colliders
  private:
   static constexpr float GC = 14; static constexpr int GW = int((LAND_X1 - LAND_X0) / GC) + 1, GH = int((LAND_Z1 - LAND_Z0) / GC) + 1;
   static int cellOf(float x, float z) { int cx = int(floorf((x - LAND_X0) / GC)), cz = int(floorf((z - LAND_Z0) / GC)); return cx >= 0 && cz >= 0 && cx < GW && cz < GH ? cz * GW + cx : -1; }

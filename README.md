@@ -12,6 +12,18 @@ An open-world racing game set in Japan, with its own engine written from scratch
 
 Needs 64-bit Windows 10 (1903 or newer) or 11. With a graphics card that traces rays (NVIDIA RTX, AMD RX 6000 or Intel Arc and newer, 4 GB or more) the picture is the Mac's; other cards get a simpler one without ray tracing or wet reflections. Tested on an RTX 4070 SUPER only. If it stops, a window shows the reason; please send that text or `%LOCALAPPDATA%\Neon Shuto\log.txt`.
 
+## Build it yourself on Windows
+
+Clone the repository, or choose **Code, Download ZIP** and **Extract All**, then double-click **Build for Windows.cmd**.
+
+```powershell
+git clone --depth 1 https://github.com/JanPernal/Racing-Game.git
+cd Racing-Game
+& ".\Build for Windows.cmd"
+```
+
+It looks for the compiler, CMake, Ninja, Python and Microsoft's shader compiler, lists what is missing and, if you agree, downloads it (at most 294 MB). It installs nothing in Windows and needs no administrator rights: everything goes into `build\tools`, and deleting that folder removes it. The finished game is `build\windows\Neon Shuto.exe`. After a `git pull`, run the same file again. On a PC with an NVIDIA RTX card it also offers DLSS (276 MB more). Allow 4 GB of free space.
+
 ## Build and play on a Mac
 
 Needs an Apple Silicon Mac with macOS 15 or later, Xcode's command line tools and CMake.
@@ -24,6 +36,8 @@ open "build/Neon Shuto.app"
 ```
 
 The download is about 530 MB. An M3 or newer is recommended, because the game traces rays for reflections and shadows. On a MacBook Air M4 it does not hold 60 frames a second everywhere yet; that is being worked on.
+
+The setting "Dashcam" (Settings, camera page) turns the picture into that of a cheap dashboard camera and draws faster.
 
 ## Controls
 
@@ -46,6 +60,7 @@ Xbox, PlayStation 5 and PlayStation 4 controllers work by cable or Bluetooth. Ev
 | Map | M | View | Create or Share |
 | Photo mode | P | not set | Touchpad |
 | Driving help, next place, telemetry | X, T, Tab | not set | not set |
+| Hide the interface | F1 | not set | not set |
 | Pause | Esc | Menu | Options |
 | Full screen, graphics preset | F or F11, G | | |
 

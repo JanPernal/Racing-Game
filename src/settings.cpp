@@ -60,6 +60,7 @@ Settings::Settings() {
     {PAGE_CAMERA, "film_grain", "Film grain", "Fine noise like photographic film", {"OFF", "LOW", "MEDIUM", "HIGH"}, 1},
     {PAGE_CAMERA, "sharpening", "Sharpening", "Extra crispness after scaling", {"OFF", "LOW", "MEDIUM", "HIGH"}, 2},
     {PAGE_CAMERA, "colour_style", "Colour style", "Cinematic follows the light: warm and teal at sunset, blue under the moon", {"NEUTRAL", "CINEMATIC", "VIVID"}, 1},
+    {PAGE_CAMERA, "dashcam", "Dashcam", "The picture of a small camera behind the windscreen. Needs fewer details, so it also runs faster", ONOFF, 0},
     {PAGE_CAMERA, "replay", "Replay after a race", "The last minute, filmed from the roadside; also in the pause menu", ONOFF, 1},
 
     {PAGE_WORLD, "sky", "Weather", "Changing moves through all of them. Wet roads have less grip", {"CHANGING", "CLEAR", "OVERCAST", "DRIZZLE", "RAIN", "STORM", "FOG"}, 0},

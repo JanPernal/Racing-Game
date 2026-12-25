@@ -5,7 +5,7 @@ W = lambda p: ((p[0] - 735) * PX, (p[1] - 728) * PX)
 COL = {'small': 1, 'main': 2, 'highway': 3, 'autobahn': 4, 'rail': 5}
 SMOOTH = {'autobahn': 170, 'highway': 95, 'main': 34, 'small': 13, 'rail': 80}          # metres: how far a wobble of the pen is evened out
 class Road:
-    def __init__(s, kind, name, pts, loop=False, dead=False): s.kind, s.name, s.p, s.loop, s.dead = kind, name, np.asarray(pts, float), loop, dead
+    def __init__(s, kind, name, pts, loop=False, dead=False, late=False): s.kind, s.name, s.p, s.loop, s.dead, s.late = kind, name, np.asarray(pts, float), loop, dead, late
 def resample(p, step, loop=False):
     p = np.asarray(p, float); q = np.vstack([p, p[:1]]) if loop else p; L = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(q, axis=0)[:, :2].T))]); n = max(2, int(round(L[-1] / step)))
     s = np.linspace(0, L[-1], n + 1); s = s[:-1] if loop else s; return np.stack([np.interp(s, L, q[:, i]) for i in range(q.shape[1])], 1)
@@ -57,5 +57,5 @@ def trace():
         out = [P[0][1]]
         for (f0, a), (f1, b) in zip(P, P[1:]): out += [b] if f1 or f0 and math.dist(a, b) < 3 else follow(cost[COL[kind]], a, b)[1:]
         if loop: out.pop()
-        p = np.array([W(q) for q in out]); p = resample(p, 4, loop); p = smooth(p, SMOOTH[kind], 4, loop); roads.append(Road(kind, name, p, loop, 'dead' in opt))
+        p = np.array([W(q) for q in out]); p = resample(p, 4, loop); p = smooth(p, SMOOTH[kind], 4, loop); roads.append(Road(kind, name, p, loop, 'dead' in opt, 'late' in opt))
     return roads, rings
