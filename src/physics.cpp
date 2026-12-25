@@ -43,30 +43,30 @@ const CarType CARS[CAR_TYPES] = {
 float motorNote(const Car& c, int type) { return CARS[type].engine == ENG_ELECTRIC ? 600 + 105 * fabsf(c.speed()) : c.rpm * CARS[type].revs; } // an electric motor has one gear and follows the road
 void World::stepCar(Car& c, float dt) {
   f3 up = c.up(), fw = c.fwd(), rt = c.right(), F = V3(0, -G * c.spec.mass, 0), T = V3(0, 0, 0);
-  float vf = simd_dot(c.v, fw), sp = simd_length(c.v), av = fabsf(vf), vr = simd_dot(c.v, rt); const bool hb = c.in.handbrake;
+  float vf = simd_dot(c.v, fw), sp = simd_length(c.v), av = fabsf(vf), vr = simd_dot(c.v, rt); const bool sim = !c.assist, drift = sim && c.drift; const float hand = c.in.handbrake ? std::max(c.in.pull, sim && c.in.pull > 0 ? 0.f : 1.f) : sim ? c.in.pull : 0; const bool hb = sim ? hand > .06f : c.in.handbrake; const float LOCK = c.spec.steerLock * (drift ? 1.35f : 1);
   // Steering. The wheels are aimed relative to where the front axle is actually travelling, so full input always asks for the
   // slip angle where the tyre grips best, at any speed. It also gives the counter-steer a real car's caster provides.
   float target = c.in.steer, back = fabsf(target) < fabsf(c.steer) || target * c.steer < 0 ? 1 : 0, rate = back ? 6.5f : lerpf(5.0f, hb ? 3.5f : 1.55f, smooth01(8, 52, av));
-  c.steer += clampf(target - c.steer, -rate * dt, rate * dt); static constexpr float FOLLOW[3] = {.62f, .92f, 1.f}, RANGE[3] = {1.50f, 1.16f, 1.02f};
+  if (!c.in.wheel) c.steer += clampf(target - c.steer, -rate * dt, rate * dt); if (c.in.wheel) c.steer += clampf(target - c.steer, -14 * dt, 14 * dt); static constexpr float FOLLOW[2] = {.62f, 1.f}, RANGE[2] = {1.50f, 1.02f};
   float vfr = vr + simd_dot(simd_cross(c.w, fw * c.spec.wbF), rt); c.axleAngle = vf > 1 ? atan2f(vfr, vf) * smooth01(1, 5, vf) : 0;
-  c.slipRange = lerpf(c.spec.steerLock, PEAK_ALPHA_F * RANGE[c.assist] + .01f, smooth01(2.5f, 15, av));
+  c.slipRange = lerpf(LOCK, PEAK_ALPHA_F * RANGE[c.assist] + .01f, smooth01(2.5f, 15, av));
   const float body = vf > 3 ? atan2f(vr, vf) : 0; c.slideV += (clampf((body - c.slideA) / dt, -6, 6) - c.slideV) * std::min(1.f, 25 * dt); c.slideA = body; c.slideT = hb ? 4 : std::max(0.f, c.slideT - dt);
-  const float ease = c.assist && !hb ? (c.assist == 2 ? .34f : .26f) * std::min(1.f, c.slideT) * smooth01(.10f, .30f, fabsf(body)) * smooth01(3, 8, av) : 0; // after a slide on the handbrake the wheel also works against the growth of the angle, or holding opposite lock would throw the car round the other way
-  float want = clampf(c.axleAngle * FOLLOW[c.assist] + c.slideV * ease + c.steer * c.slipRange, -c.spec.steerLock, c.spec.steerLock);
-  float st = c.wh[0].steer; st += clampf(want - st, -5.5f * dt, 5.5f * dt);
+  const float ease = c.assist && !hb ? .34f * std::min(1.f, c.slideT) * smooth01(.10f, .30f, fabsf(body)) * smooth01(3, 8, av) : 0; // after a slide on the handbrake the wheel also works against the growth of the angle, or holding opposite lock would throw the car round the other way
+  float want = clampf(c.axleAngle * FOLLOW[c.assist] + c.slideV * ease + c.steer * c.slipRange, -LOCK, LOCK); if (c.in.wheel) want = c.steer * LOCK; // a real wheel turns the front wheels and nothing else does: what the tyres have to say comes back as force
+  float st = c.wh[0].steer; st += clampf(want - st, -(c.in.wheel ? 9.f : 5.5f) * dt, (c.in.wheel ? 9.f : 5.5f) * dt);
 
   // Drivetrain. An automatic turns round by itself when one keeps braking at a standstill; in a manual the driver chooses.
   float thr = c.in.throttle, brk = c.in.brake; const float betaR = av > 8 && vf > 0 ? atan2f(vr - simd_dot(simd_cross(c.w, fw * c.spec.wbR), rt), vf) : 0; c.reversing = c.manual && c.gear < 0; // betaR: travel direction at the rear axle = rear slip angle
   if (!c.manual) { c.gear = std::max(c.gear, 1); c.shift = 0; if (vf < 1.5f && brk > 0.1f && thr < 0.1f) { c.reversing = true; thr = brk; brk = 0; } else if (vf < -1.0f && thr > 0.1f) { brk = thr; thr = 0; } }
-  c.braking = brk > .1f; float ratio = (c.reversing ? -3.2f : gearRatio(c.gear)) * FINAL, share[2] = {c.spec.driveF / 2, (1 - c.spec.driveF) / 2}; const float ms = c.spec.mass / 1420; // springs, dampers, brakes and inertia are scaled to the weight they carry
+  c.braking = brk > .1f; float ratio = (c.reversing ? -3.2f : gearRatio(c.gear)) * FINAL, driveF = drift ? 0 : c.spec.driveF, share[2] = {driveF / 2, (1 - driveF) / 2}; const float ms = c.spec.mass / 1420; // springs, dampers, brakes and inertia are scaled to the weight they carry
   float drv = (c.wh[0].omega + c.wh[1].omega) * share[0] + (c.wh[2].omega + c.wh[3].omega) * share[1];
   float slipRpm = thr > 0.5f && av < 9 ? 3800 : IDLE; float wr = fabsf(drv * ratio) * 9.5493f, tr = std::max(wr, slipRpm);
   // The handbrake opens the clutch, as a driver's foot would: the engine keeps its revs instead of being held back by locked wheels, and gives them to the wheels when the clutch closes again.
-  const bool open = hb || c.gear == 0; const float was = c.clutch; c.clutch = clampf(c.clutch + (open ? -14 : 5) * dt, 0, 1); const bool slips = c.clutch < 1 && was < 1;
+  const bool open = hb || c.gear == 0; const float was = c.clutch; c.clutch = std::min(clampf(c.clutch + (open ? -14 : c.footClutch ? 30 : 5) * dt, 0, 1), 1 - smooth01(.15f, .75f, c.in.clutch)); const bool slips = c.clutch < 1 && was < 1;
   if (slips) { float goal = IDLE + thr * (REDLINE + 150 - IDLE); c.rpm += clampf(goal - c.rpm, -6500 * dt, 15000 * dt) * (1 - c.clutch) + (tr - c.rpm) * std::min(1.f, dt * 16 * c.clutch); if (c.rpm > REDLINE) c.rpm -= 260; }
   else c.rpm += (tr - c.rpm) * std::min(1.f, dt * (c.shiftT > 0 ? 12 : 28)); c.rpm = std::min(c.rpm, REDLINE + 100);
   if (c.shiftT > 0) c.shiftT -= dt; else if (c.manual) {
-    if (c.shift) { const int to = c.gear + (c.shift > 0 ? 1 : -1); c.shift = 0; if (to >= -1 && to <= 6) { const float after = av / Car::R * fabsf(gearRatio(to)) * FINAL * 9.5493f; if (to == 0 ? av < 6 : to < 0 ? vf < 2 : c.gear < 1 ? vf > -2 : after < REDLINE + 250) { c.gear = to; c.shiftT = .12f; } } } } // a gear that would tear the engine apart is refused
+    if (c.shift || (c.gate > -2 && c.gate != c.gear)) { const int to = c.gate > -2 ? c.gate : c.gear + (c.shift > 0 ? 1 : -1); c.shift = 0; if (to >= -1 && to <= 6 && (!c.footClutch || !to || c.in.clutch > .5f)) { const float after = av / Car::R * fabsf(gearRatio(to)) * FINAL * 9.5493f; if (to == 0 ? av < 6 || c.gate > -2 : to < 0 ? vf < 2 : (c.gear > 0 || vf > -2) && after < REDLINE + 250) { c.gear = to; c.shiftT = .12f; } } } } // a gear that would tear the engine apart is refused
   else if (!c.reversing) {
     const bool slide = hb || fabsf(betaR) > .3f; float vrpm = (slide ? sp : std::max(vf, 0.f)) / Car::R * GEARS[c.gear] * FINAL * 9.5493f; // road-speed rpm, so wheelspin does not trigger shifts; in a slide the gear stays
     if (vrpm > 7350 && c.gear < 6) { c.gear++; c.shiftT = 0.13f; }
@@ -76,13 +76,13 @@ void World::stepCar(Car& c, float dt) {
   const bool flow = c.in.nitro && thr > .4f && !c.nitroDry && !c.reversing && c.gear > 0 && c.clutch > .9f && c.rpm > 2400; c.boost += clampf((flow ? 1.f : 0.f) - c.boost, -6 * dt, 4 * dt);
   if (flow) { c.nitro -= dt / 4; c.nitroT = 2.5f; if (c.nitro <= 0) { c.nitro = 0; c.nitroDry = true; } } else if ((c.nitroT -= dt) <= 0) { c.nitroT = 0; c.nitro = std::min(1.f, c.nitro + dt / 22); if (c.nitro > .3f) c.nitroDry = false; }
   // The push builds up over half a second or so instead of being there at once, half a pedal is less than half the power, and a strong engine gives the low gears less than full torque, as fast road cars do it.
-  c.gas += clampf(thr * (.45f + .55f * thr) - c.gas, -8 * dt, 2.2f * dt); static constexpr float PART[7] = {.60f, .60f, .74f, .84f, .92f, 1, 1}; const float pull = c.spec.power * lerpf(1, PART[std::clamp(c.gear, 0, 6)], smooth01(-.2f, .7f, c.spec.power)) * (1 + .38f * c.boost);
+  c.gas += clampf(thr * (.45f + .55f * thr) - c.gas, -8 * dt, (sim ? 4.5f : 2.2f) * dt); static constexpr float PART[7] = {.60f, .60f, .74f, .84f, .92f, 1, 1}; const float pull = c.spec.power * lerpf(1, PART[std::clamp(c.gear, 0, 6)], smooth01(-.2f, .7f, c.spec.power)) * (1 + .38f * c.boost);
   float te = c.shiftT > 0 ? 0 : engineTorque(c.rpm) * c.gas * pull; if (slips) te = c.shiftT > 0 ? 0 : c.clutch * pull * (c.rpm > wr + 250 ? lerpf(120, 640, c.gas) : engineTorque(c.rpm) * c.gas); c.engineLoad = c.shiftT > 0 ? 0 : thr;
   float engBrake = thr < 0.05f && av > 2 ? 42.f * c.clutch : 0.f;
   float axle = te * ratio * 0.8f - (vf > 0 ? 1 : -1) * engBrake * fabsf(ratio);
 
   // Stability control works through the brakes and throttle, as in a road car. It never adds a force of its own.
-  float esc[4] = {}; if (const float most = c.assist == 2 ? .11f : .19f; c.assist > 0 && !hb && fabsf(betaR) > most) { float over = fabsf(betaR) - most; axle *= clampf(1 - over * (c.assist == 2 ? 9 : 4), .15f, 1); esc[betaR > 0 ? 1 : 0] = std::min(over * 9000, 1500.f); }
+  float esc[4] = {}; if (const float most = .11f; !sim && !hb && fabsf(betaR) > most) { float over = fabsf(betaR) - most; axle *= clampf(1 - over * 9, .15f, 1); esc[betaR > 0 ? 1 : 0] = std::min(over * 9000, 1500.f); }
 
   float comp[4], load[4]; f3 gn[4], grip = V3(0, 0, 0);
   for (int i = 0; i < 4; i++) { Wheel& w = c.wh[i]; f3 hub = c.p + simd_act(c.q, w.local); bool road = false; int rd = -1; float gy = net->ground(hub.x, hub.z, hub.y, &gn[i], &road, &rd); if (i == 0) c.road = rd; if (w.contact) gy = std::min(gy, w.gy + (av * .8f + .8f) * dt); w.gy = gy; // a tyre rolls up an edge, it does not jump onto it
@@ -91,11 +91,11 @@ void World::stepCar(Car& c, float dt) {
     if (w.contact) { f3 vp = c.v + simd_cross(c.w, w.cp - c.p); float cv = -simd_dot(vp, gn[i]), arb = (comp[i] - comp[i ^ 1]) * (i < 2 ? ARB_F : ARB_R);
       float f = K * comp[i] + (cv > 0 ? BUMP : REBOUND) * cv + arb; if (comp[i] > 0.17f) f += 260000 * (comp[i] - 0.17f); load[i] = clampf(f * ms, 0, 26000 * ms); }
     w.load = load[i]; w.comp = clampf(comp[i] - 1420 * G / 4 / K, -0.09f, 0.10f); }
-  float lsd[4] = {}; for (int a = 0; a < 4; a += 2) { const float d = c.wh[a].omega - c.wh[a + 1].omega, most = a ? 70 + fabsf(axle) * .22f : 40, k = clampf(d * std::min(55 * most, (1.5f + .03f * fabsf(ratio)) / (4 * dt)), -most, most); lsd[a] = -k; lsd[a + 1] = k; } // limited-slip differentials. No more in one step than halves the difference, or the two wheels overshoot each other for ever and lose their grip
-  for (int i = 0; i < 4; i++) {
+  float lsd[4] = {}; for (int a = 0; a < 4; a += 2) { const float d = c.wh[a].omega - c.wh[a + 1].omega, most = a ? drift ? 250 + fabsf(axle) * .45f : 70 + fabsf(axle) * .22f : 40, k = clampf(d * std::min(55 * most, (1.5f + .03f * fabsf(ratio)) / (4 * dt)), -most, most); lsd[a] = -k; lsd[a + 1] = k; } // limited-slip differentials. No more in one step than halves the difference, or the two wheels overshoot each other for ever and lose their grip
+  float align = 0; for (int i = 0; i < 4; i++) {
     Wheel& w = c.wh[i]; bool front = i < 2; w.steer = front ? st : 0; f3 wf = simd_act(simd_quaternion(-w.steer, up), fw);
     float drive = axle * share[front ? 0 : 1] + (w.contact ? lsd[i] : 0), I = 1.5f + .03f * fabsf(ratio);
-    float bt = (brk * (front ? 2900.f : 1750.f) + esc[i]) * ms; if (hb && !front) { bt += 4200 * ms; drive = 0; const float HOLD = HAND * (1 - .65f * thr); const float sx = (w.omega * Car::R - vf) / std::max(av, 3.5f); bt *= lerpf(1, clampf(1 - (-sx - HOLD) * 6, 0, 1), smooth01(5, 9, av)); } // drags the rear tyres instead of locking them: they keep some hold sideways, so the tail comes round at a pace one can follow. The throttle eases the drag, which carries the slide on
+    float bt = (brk * (front ? 2900.f : 1750.f) + esc[i]) * ms; if (sim && hb && !front) { bt += 4200 * hand * ms; drive = 0; } /* locks the wheels if it is pulled hard, and locked tyres hold nothing sideways */ else if (hb && !front) { bt += 4200 * ms; drive = 0; const float HOLD = HAND * (1 - .65f * thr); const float sx = (w.omega * Car::R - vf) / std::max(av, 3.5f); bt *= lerpf(1, clampf(1 - (-sx - HOLD) * 6, 0, 1), smooth01(5, 9, av)); } // drags the rear tyres instead of locking them: they keep some hold sideways, so the tail comes round at a pace one can follow. The throttle eases the drag, which carries the slide on
     float fx = 0, fy = 0;
     if (w.contact) {
       f3 n = gn[i]; wf = norm(wf - n * simd_dot(wf, n)); f3 wr2 = simd_cross(wf, n), vp = c.v + simd_cross(c.w, w.cp - c.p); float vx = simd_dot(vp, wf), vy = simd_dot(vp, wr2);
@@ -107,7 +107,7 @@ void World::stepCar(Car& c, float dt) {
       float nx = sx / PEAK_KAPPA, ny = ta / (front ? PEAK_ALPHA_F : PEAK_ALPHA_R), s = sqrtf(nx * nx + ny * ny) + 1e-5f, D = mu * load[i], m = D * tyreCurve(s) / s; fx = m * nx * (sx < 0 && !hb ? lerpf(1, c.spec.brake, brk) : 1); fy = m * ny;
       if (fabsf(vx) < 3.5f && fabsf(vy) < 3.5f) { float hold = clampf(-vy * c.spec.mass * 6, -D, D); fy = lerpf(hold, fy, smooth01(2, 3.5f, fabsf(vx))); } // static friction at crawling speed
       if (!w.road) fx -= clampf(vx * 40, -1, 1) * load[i] * (w.dirt ? .012f : .035f); // soft ground drags
-      w.slip = clampf((s - 1.05f) * .55f, 0, 1) * std::min(1.f, sp / 6 + fabsf(w.omega * Car::R) / 12); w.slipAngle = ta;
+      w.slip = clampf((s - 1.05f) * .55f, 0, 1) * std::min(1.f, sp / 6 + fabsf(w.omega * Car::R) / 12); w.slipAngle = ta; if (front) align -= fy * (.030f + .045f * clampf(1 - fabsf(ny), -.15f, 1)) * cosf(w.steer); // the side force stands behind the middle of the tread, less and less as the tyre begins to slide: that is why the steering goes light at the limit
       f3 f = n * load[i] + wf * fx + wr2 * fy; F += f; grip += wf * fx + wr2 * fy; f3 lever = w.cp - c.p; T += simd_cross(lever, n * load[i] + wf * fx) + simd_cross(lever + up * (Car::COM * 0.30f), wr2 * fy);
     } else { w.slip = 0; w.lag = 0; }
     float dw = (drive - fx * Car::R) / I * dt; w.omega += dw;
@@ -115,15 +115,15 @@ void World::stepCar(Car& c, float dt) {
     if (w.contact && bt < 1 && av < 4 && thr < 0.05f) w.omega = lerpf(w.omega, vf / Car::R, std::min(1.f, dt * 60)); // keep the explicit integrator from overshooting past the no-slip speed
     w.angle = fmodf(w.angle + w.omega * dt, 2 * PI);
   }
-  int nc = 0; for (auto& w : c.wh) nc += w.contact;
+  c.align += (align - c.align) * std::min(1.f, 60 * dt); int nc = 0; for (auto& w : c.wh) nc += w.contact;
   // The first second of a slide on the handbrake belongs to the slide: the car swings sideways and goes on the way it was going, and only then do the tyres bend its path into the turn.
-  c.carry = hb || (c.carry > 0 && fabsf(body) > .16f) ? c.carry + dt : 0;
+  c.carry = sim ? 0 : hb || (c.carry > 0 && fabsf(body) > .16f) ? c.carry + dt : 0;
   if (c.carry > 0 && nc >= 3 && vf > 2) { const f3 way = norm(c.v), aside = simd_cross(way, up); const float k = smooth01(7, 13, sp) * (1 - smooth01(.6f, 1.85f, c.carry)); F -= aside * (simd_dot(grip, aside) * .80f * k) + way * (std::min(simd_dot(grip, way), 0.f) * .35f * k * (1 - brk)); }
   F += -c.v * sp * (c.spec.drag * (1 + (nc && !c.reversing ? .7f * brk : 0)) * (1 - .45f * c.tow)); /* the rear wing stands up under braking */ if (sp > 0.2f && nc) F += -norm(c.v) * 0.011f * c.spec.mass * G; if (nc) F += -up * (1.05f * (1 - .25f * c.tow) * vf * vf);
-  if (nc >= 3) T += -up * simd_dot(c.w, up) * ((c.assist == 0 ? 250.f : 700.f) + (hb ? c.assist ? 300.f : 500.f : 0.f)) * ms; // tyre scrub damping, most of all from tyres dragged by the handbrake
-  if (hb && nc >= 3 && vf > 4) { // In a slide on the handbrake the wheel sets how far the tail hangs out: more lock, more angle; straight, it comes back into line; the other way, it swings over. No stronger than the front tyres could do it.
-    const float beta = atan2f(vr, vf), aim = -c.steer * (c.assist == 2 ? .52f : c.assist ? .66f : .72f), path = simd_dot(simd_cross(c.v, F), up) / (c.spec.mass * sp * sp), turn = simd_dot(c.w, up) - path; // turn: how fast the nose swings away from the direction of travel
-    const float push = ((aim - beta) * 3.4f - turn) * (c.assist ? 11000 : 8000), most = push * beta < 0 ? 9000 : c.assist ? 5000 : 3000; T += up * (clampf(push, -most, most) * smooth01(4, 9, vf) * ms); }
+  if (nc >= 3) T += -up * simd_dot(c.w, up) * (sim ? 90.f : hb ? 1000.f : 700.f) * ms; // tyre scrub damping, most of all from tyres dragged by the handbrake
+  if (!sim && hb && nc >= 3 && vf > 4) { // In a slide on the handbrake the wheel sets how far the tail hangs out: more lock, more angle; straight, it comes back into line; the other way, it swings over. No stronger than the front tyres could do it.
+    const float beta = atan2f(vr, vf), aim = -c.steer * .52f, path = simd_dot(simd_cross(c.v, F), up) / (c.spec.mass * sp * sp), turn = simd_dot(c.w, up) - path; // turn: how fast the nose swings away from the direction of travel
+    const float push = ((aim - beta) * 3.4f - turn) * 11000, most = push * beta < 0 ? 9000 : 5000; T += up * (clampf(push, -most, most) * smooth01(4, 9, vf) * ms); }
   if (!nc) T += -c.w * 500 * ms;
   // Water holds the car back the more of it is under, and carries most of its weight, so it floats and paddles on for some seconds, fills up and goes down. The pull has a limit, so that driving in is no crash.
   c.wade = 0; c.soak = std::max(0.f, c.soak - dt * .12f); if (c.p.y < LAKE_Y + 1) if (const float deep = waterAt(c.p) - (c.p.y - Car::COM); deep > 0) { c.wade = std::min(1.f, deep / (c.spec.half.y * 2)); c.soak = std::min(1.f, c.soak + dt * (.12f + .09f * smooth01(.45f, .6f, c.wade))); const float m = c.spec.mass; f3 flat = V3(c.v.x, 0, c.v.z); const float s = simd_length(flat); if (s > .05f) F -= flat / s * std::min(m * (8 + 8 * c.wade), (150 * s * s + 100 * s) * c.wade); F += norm(V3(c.fwd().x, 0, c.fwd().z)) * ((c.reversing ? -.7f : 1.f) * thr * c.clutch * m * 3.4f * c.wade); /* the turning wheels paddle: about 18 km/h */ F.y += m * G * (.86f * (1 - .5f * c.soak * c.soak) * std::min(1.f, c.wade * 1.3f) + std::min(1.f, s * s * .006f) * c.wade) - clampf(c.v.y * 9 * m * std::min(1.f, c.wade * 3), -m * 45, m * 45); T -= c.w * (1500 * ms * c.wade); }
@@ -210,7 +210,7 @@ void World::stepCone(Cone& k, float dt) {
     if (simd_length(k.v) < 0.08f && simd_length(k.w) < 0.15f) { k.awake = false; k.v = k.w = V3(0, 0, 0); } }
 }
 void World::aiDrive(int me, float dt) { cars[size_t(me)].computer = true;
-  Car& c = cars[me]; const bool street = track->kind == MAIN; const float mu = c.spec.grip * (street ? .66f : .84f) * c.aiSkill, slow = (street ? 5.f : 6.6f) * c.aiSkill; auto h = track->nearest(c.p.x, c.p.z, c.hint); c.hint = h.i; /* a ramp's loop passes close to its own start: stay on this leg */ float v = std::max(c.speed(), 0.f), vmax = 95, look = 7 + v * 0.42f;
+  Car& c = cars[me]; c.in.wheel = false; c.in.pull = c.in.clutch = 0; /* what the player's hands and feet did last does not count any more */ const bool street = track->kind == MAIN; const float mu = c.spec.grip * (street ? .66f : .84f) * c.aiSkill, slow = (street ? 5.f : 6.6f) * c.aiSkill; auto h = track->nearest(c.p.x, c.p.z, c.hint); c.hint = h.i; /* a ramp's loop passes close to its own start: stay on this leg */ float v = std::max(c.speed(), 0.f), vmax = 95, look = 7 + v * 0.42f;
   for (float d = 0; d < 170; d += 6) { auto q = track->sample(h.s + d); float k = fabsf(q.i >= 0 ? track->at(q.i).k : 0); float vc = sqrtf(mu * G * (1 + v * v * 0.00007f) / std::max(k, 0.0006f)); vmax = std::min(vmax, sqrtf(vc * vc + 2 * slow * std::max(0.f, d - v * 0.12f))); }
   // racing line: drift to the inside of the bend that is coming, outside before it
   auto kAt = [&](float d) { return track->at(track->sample(h.s + d).i).k; };
@@ -279,7 +279,7 @@ void World::spawn(Car& c, int road, float s, uint32_t seed) { const Track& t = n
 void World::draught(Car& c) { // the hole that a car ahead leaves in the air, up to some 35 m behind it. A lorry's is bigger
   c.towWant = 0; const float sp = simd_length(c.v); if (sp < 14) return; const f3 dir = c.v / sp;
   for (auto& o : cars) { if (&o == &c || (o.parked && o.lane < 0)) continue; f3 d = o.p - c.p; const float along = simd_dot(d, dir), a = along - o.spec.half.z - c.spec.half.z; if (a < -.5f || a > 35) continue; const float v = simd_dot(o.v, dir), wide = std::max(o.spec.half.x, .8f); if (v < 11) continue; const float off = simd_length(d - dir * along), size = clampf(o.spec.half.x * o.spec.half.y / .57f, .8f, 1.35f);
-    c.towWant = std::max(c.towWant, std::min(1.f, (1 - smooth01(5, 35, a)) * (1 - smooth01(wide * .7f, wide * 1.5f + a * .03f, off)) * size * std::min(1.f, v / sp))); } }
+    const float w = std::min(1.f, (1 - smooth01(5, 35, a)) * (1 - smooth01(wide * .7f, wide * 1.5f + a * .03f, off)) * size * std::min(1.f, v / sp)); if (w > c.towWant) { c.towWant = w; c.towBy = int(&o - cars.data()); } } }
 void World::step(float dt) {
   for (auto& c : cars) if (!c.parked) { if (--c.towLook <= 0) { c.towLook = 16; draught(c); } c.tow += (c.towWant - c.tow) * std::min(1.f, 3 * dt); stepCar(c, dt); collideStatic(c); }
     else if (c.lane >= 0) drive(c, dt);

@@ -57,7 +57,11 @@ Only what changed is downloaded and built, so this is quicker than the first tim
 
 ## Controls
 
-Xbox, PlayStation 5 and PlayStation 4 controllers work by cable or Bluetooth. Every key, mouse button and controller button below can be changed in Settings, Controls, "Buttons and keys"; dead zones, steering curve, gearbox (automatic or manual), ABS and vibration are on the same page.
+Xbox, PlayStation 5 and PlayStation 4 controllers work by cable or Bluetooth. Every key, mouse button and controller button below can be changed in Settings, Controls, "Buttons and keys"; dead zones, steering curve, gearbox (automatic, manual or manual with clutch), ABS and vibration are on the same page.
+
+Steering wheels: plug the wheel in and choose Settings, Controls, "Steering wheel". The game asks you to turn the wheel and press each pedal, so any make can be set up; a clutch, an H-shifter and an analogue handbrake work too. Force feedback: on Windows through DirectInput; on the Mac only for the older Logitech wheels (G25, G27, G29, Driving Force GT), other wheels steer there without force.
+
+Driving is a simulation: nothing but the tyres holds the car, and the handbrake locks the rear wheels. "Assisted" adds traction and stability control. "Drift setup" sends all power to the rear wheels and gives more steering lock.
 
 | Action | Key | Xbox | PlayStation |
 | --- | --- | --- | --- |
@@ -75,8 +79,10 @@ Xbox, PlayStation 5 and PlayStation 4 controllers work by cable or Bluetooth. Ev
 | Back to the road | R | D-pad down | D-pad down |
 | Map | M | View | Create or Share |
 | Photo mode | P | not set | Touchpad |
-| Driving help, next place, telemetry | X, T, Tab | not set | not set |
+| Simulation or assisted, next place, telemetry | X, T, Tab | not set | not set |
 | Hide the interface | F1 | not set | not set |
+| Garage: underglow colour | Q, E | LB, RB | L1, R1 |
+| Map: move the marker, set a route, travel there, close | Click, Enter, T, M | Left stick, A, X, B | Left stick, Cross, Square, Circle |
 | Pause | Esc | Menu | Options |
 | Full screen, graphics preset | F or F11, G | | |
 

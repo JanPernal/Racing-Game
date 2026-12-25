@@ -13,15 +13,21 @@ The app is self-contained and runs from any drive. Only the settings (a small te
 
 Default controls: the table in [README](../README.md). `src/controls.*` holds them: the window code of each system only reports codes (`Devices::key`, `set`, `stick`, `move`), and `Devices::read` turns them into `Input` with the player's bindings and dead zones. Menu navigation is fixed.
 F9 shows debug views. The Mac reads every controller through Game Controller and shakes it through Core Haptics; Windows uses XInput for Xbox and Raw Input with `readSony` for PlayStation controllers (no vibration there).
-The title screen offers Shuto Circuit (3 laps), Bayshore Expressway (1 lap), free roam, the garage (7 cars, 8 paints), the map and settings.
+Steering wheels: `Wheeling` in `controls.*` learns which axis is what (`wheel_axis.*` in the settings file, `--ui wheel` shows the screen); the window code delivers raw axes, IOKit HID on the Mac, DirectInput 8 on Windows. Force comes from `Car::align` (the pull of the front tyres). On the Mac only the older Logitech wheels take force commands.
+The title screen offers Shuto Circuit (3 laps), Bayshore Expressway (1 lap), free roam, the garage (7 cars, 8 paints, 8 colours of underglow), the map and settings.
 
 ## Layout
 
 - `src/geometry`, `track`, `physics`, `synth`, `settings`, `controls`, `nav`: portable simulation (480 or 960 Hz), engine and effect sounds, settings table, keys and controllers, route finding.
-- Driving in `physics.cpp`: ABS in every assist level (setting), clutch open while the handbrake is pulled so the revs follow the throttle, manual gearbox (gear 0 neutral, -1 reverse), nitro (`Car::nitro`), slipstream (`World::draught`).
-- The handbrake drags the rear tyres instead of locking them, and in that slide the wheel sets how far the tail hangs out: the block `if (hb && nc >= 3 ...)` in `stepCar`, milder in SIMULATION. `physics_test` steers such slides with every car. For four seconds after it (`slideT`) the steering help also works against the growth of the angle; without that, holding opposite lock spun the car the other way. `Car::carry` keeps the car going the way it went when the slide began and only then lets the path bend towards the nose.
+- Driving in `physics.cpp`: two modes, `Car::assist` 0 simulation (default) and 1 assisted (the old Sport mode is gone); ABS in both (setting), clutch open while the handbrake is pulled so the revs follow the throttle, manual gearbox (gear 0 neutral, -1 reverse), nitro (`Car::nitro`), slipstream (`World::draught`).
+- In simulation the handbrake locks the rear wheels, harder the further it is pulled (`Controls::pull`), and nothing helps the slide. Drift setup (`Car::drift`): rear drive, a third more lock, a stronger differential. Every car but the KOBAKO then holds a slide on the throttle. H-shifter and clutch: `gate`, `footClutch`.
+- In assisted driving the handbrake drags the rear tyres instead of locking them, and in that slide the wheel sets how far the tail hangs out: the block `if (!sim && hb && nc >= 3 ...)` in `stepCar`. `physics_test` steers such slides with every car. For four seconds after it (`slideT`) the steering help also works against the growth of the angle; without that, holding opposite lock spun the car the other way. `Car::carry` keeps the car going the way it went when the slide began and only then lets the path bend towards the nose.
 - Computer drivers never break guard rails (`World::smash`) and slow down when they run wide (`aiDrive`).
-- Arrows on the road: `nav.cpp` `ahead()` plans the speed for the bends and closed crossings from the car's real brakes; other cars do not count, on the owner's wish; `life.cpp` draws them. They know nothing of red traffic lights. Setting `road_arrows`.
+- Arrows on the road: `nav.cpp` `ahead()` plans the speed for the bends and closed crossings from the car's real brakes; other cars do not count, on the owner's wish; `life.cpp` draws them. They know nothing of red traffic lights. Settings `road_arrows` and `road_guide`: arrows, or one thin white line made of the same arrow model, squeezed and laid end to end (instance `color.w` 1 makes it white), so the world mesh and its baked light stay as they are.
+- Underglow (`S_GLOW`): eight small moving lamps under the player's car in `Game::fill`.
+- Slipstream: `Game::particles` lets white wisps (particle kind 1.3, drawn out along their way) stream off the edges of the car in `Car::towBy`.
+- Rain on glass: `glassFS` asks the rain map whether the car stands in the open; for the player's car also `Game::roofed`, faded in `Frame.loose.w`, which dries the lens and the dashcam as well.
+- The map: `aimAt` is the marker, `aimed` means it is on no place but at the nearest road point `aimP`. Only the player closes the map.
 - Sense of speed: settings `speed_shake`, `speed_blur`, `speed_view`, `speed_wind`.
 - `CARS` in `physics.cpp`: every car's name, body, engine note, weight, wheelbase and drive split. Their models: see Cars.
 - `src/track.cpp`: loads the map file (roads, land, regions) and works out rails, road ends and the ground under a wheel.
@@ -109,7 +115,7 @@ The brick quarter is off the map but kept: source `tools/world/brick.py`, models
 - Grading follows the light (`Frame.grade`), setting "Colour style". Lamps switch on by dusk (`lampOn`).
 - What can break has a `Stuff` and a `strength` (closing speed in m/s). Bridge and tunnel walls and buildings are SOLID; utility poles shear off and their cables vanish with them (`Scene::ties`); small rocks burst (ROCK), bamboo fences shatter (PANEL), traffic lights and sign masts shear off like lamps (POLE; their lenses belong to the prop and go dark with it); every tree breaks, thicker trunks needing more speed (`TREES` in `physics.h`, about 15 to 50 km/h). Street lamps break and go out (`Scene::lampLog` links a lamp to its lights); lamps on bridges stay. `World::mend` puts things back after ten minutes (`MEND`), once they are out of sight.
 - Water (`World::waterAt`, step of `Car` in physics.cpp): the car wades (`Car::wade`, share of its height under water), floats, paddles on at up to 19 km/h, fills up (`Car::soak`) and sinks after about 8 s. Covered for .3 s, `Game::update` fades to black over a second, puts it on the nearest road and fades in (`drown`).
-- F1 (`A_HIDE`) hides the interface and the road arrows (`Game::bare`); menus, replays and the finish still show.
+- F1 (`A_HIDE`) hides the interface and the road arrows (`Game::bare`), but not the white line; menus, replays and the finish still show.
 - A `Model` starts with its pure window triangles (`solid`), which are left out of the G-buffer and ray tracing; `glassFS` lays the panes over the picture.
 - Replays store 30 poses a second for 55 s and the moments things broke. They never touch the simulation: cars, wreckage and damage are restored afterwards, and `--soak` checks it. Traffic cones are not replayed.
 - Pictures from the photo camera go to `Pictures/Neon Shuto`.
@@ -167,6 +173,16 @@ DirectX 12 with ray tracing, the same picture as here, and a basic version on Di
 - `--bench` also prints simulation and encoding time, triangles per detail level and how many boxes buildings hid. The chip has no fan: compare versions by alternating runs, never one after the other.
 
 - What is automatic follows the preset (`Settings::level()`, the nearest one if single options were changed): the 3D resolution (`AUTO` in `applySettings()`, Mac .50 .54 .56 .56, Windows .67 .80 1 1) and on the Mac the size of the finished picture (1, 1.1, 1.25, 1.25 times the points of the window). Where no option traces rays (`Quality::rays()`, `Q_RAYS`), as on Low, the structure for them is not built, and panes and haze do without.
+
+## Status, 2026-12-26 (simulation, steering wheel, map marker)
+
+- New: simulation as the default with a locking handbrake and a drift setup, Sport removed; steering wheels with force; dashboard camera; underglow; smaller arrows or a white line; a map marker for the controller; visible slipstream; dry glass under roofs. Settings pages longer than the screen scroll. How each works stands under Layout.
+- `--soak` now also drives the map with a controller: 40 points, a route from each, trips to free points must end on that road (`NS_POINTS=1` runs only this). It found that `rescue` put a car on the verge where a road narrows; fixed.
+- An independent review found ten faults, among them force on a wheel nobody was steering with and old pedal values after the finish. All fixed; the input ones have tests.
+- `--ui aim` shows the map with a simulated stick, `--ui settings5-14` page 5 at line 14.
+- `--bench` could not be compared: the owner was playing at the same time and the readings scattered from 16 to 84 ms.
+- Not simulated: tyre temperature and wear, stalling the engine.
+- Not tested: a real steering wheel (which way the force pulls can be turned round in the settings), a real controller, Windows on a real PC including DirectInput and the simple renderer's picture.
 
 ## Status, 2026-12-25 (rail fork, faster low presets)
 

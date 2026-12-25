@@ -22,6 +22,7 @@ inline simd_quatf simd_normalize(simd_quatf q) { return {simd_normalize(q.vector
 inline simd_float3 simd_cross(simd_float3 a, simd_float3 b) { return a.yzx * b.zxy - a.zxy * b.yzx; }
 inline simd_float2 simd_min(simd_float2 a, simd_float2 b) { return simd_make_float2(fminf(a.x, b.x), fminf(a.y, b.y)); }
 inline simd_float3 simd_min(simd_float3 a, simd_float3 b) { return simd_make_float3(fminf(a.x, b.x), fminf(a.y, b.y), fminf(a.z, b.z)); }
+inline simd_float2 simd_clamp(simd_float2 v, simd_float2 lo, simd_float2 hi) { return simd_make_float2(fminf(fmaxf(v.x, lo.x), hi.x), fminf(fmaxf(v.y, lo.y), hi.y)); }
 inline simd_float2 simd_max(simd_float2 a, simd_float2 b) { return simd_make_float2(fmaxf(a.x, b.x), fmaxf(a.y, b.y)); }
 inline simd_float3 simd_max(simd_float3 a, simd_float3 b) { return simd_make_float3(fmaxf(a.x, b.x), fmaxf(a.y, b.y), fmaxf(a.z, b.z)); }
 inline simd_float3 simd_abs(simd_float3 a) { return simd_max(a, -a); }
