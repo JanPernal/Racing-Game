@@ -26,6 +26,10 @@ The title screen offers Shuto Circuit (3 laps), Bayshore Expressway (1 lap), fre
 - Arrows on the road: `nav.cpp` `ahead()` plans the speed for the bends and closed crossings from the car's real brakes; other cars do not count, on the owner's wish; `life.cpp` draws them. They know nothing of red traffic lights. Settings `road_arrows` and `road_guide`: arrows, or one thin white line made of the same arrow model, squeezed and laid end to end (instance `color.w` 1 makes it white), so the world mesh and its baked light stay as they are.
 - Underglow (`S_GLOW`): eight small moving lamps under the player's car in `Game::fill`.
 - Slipstream: `Game::particles` lets white wisps (particle kind 1.3, drawn out along their way) stream off the edges of the car in `Car::towBy`.
+- Hard crashes: `Car::crash` is the speed lost into a wall in one step. Over 100 G, or over 34 m/s lost within moments of driving 55 m/s, `Game::wrecked` runs for four real seconds: fireball, sparks and wreckage in `Game::particles` (particle kind 1.1 is fire, in `partVS`/`partFS` and `basic.hlsl`), slow motion, its own branch in `Game::camera`, then `rescue` and `heal`.
+- Nitro: flame streaks and a weak lamp at the exhaust, a little more edge blur.
+- Pedals: `Wheeling::press` learns one axis at a time (`--ui pedals` shows the page); `any()` is true for pedals without a wheel.
+- Tunnel portals: `portal()` in `world.cpp` looks for a road overhead and keeps wall, frame and sign under it; `mouths` in `terrain()` closes the ground beside the tube.
 - Rain on glass: `glassFS` asks the rain map whether the car stands in the open; for the player's car also `Game::roofed`, faded in `Frame.loose.w`, which dries the lens and the dashcam as well.
 - The map: `aimAt` is the marker, `aimed` means it is on no place but at the nearest road point `aimP`. Only the player closes the map.
 - Sense of speed: settings `speed_shake`, `speed_blur`, `speed_view`, `speed_wind`.
@@ -173,6 +177,14 @@ DirectX 12 with ray tracing, the same picture as here, and a basic version on Di
 - `--bench` also prints simulation and encoding time, triangles per detail level and how many boxes buildings hid. The chip has no fan: compare versions by alternating runs, never one after the other.
 
 - What is automatic follows the preset (`Settings::level()`, the nearest one if single options were changed): the 3D resolution (`AUTO` in `applySettings()`, Mac .50 .54 .56 .56, Windows .67 .80 1 1) and on the Mac the size of the finished picture (1, 1.1, 1.25, 1.25 times the points of the window). Where no option traces rays (`Quality::rays()`, `Q_RAYS`), as on Low, the structure for them is not built, and panes and haze do without.
+
+## Status, 2026-12-26, later (explosions, pedals, portals)
+
+- New: explosion and respawn after hard crashes, less bounce off walls at speed, pedals bound one by one and without a wheel, a fainter slipstream, a visible nitro. The portals under the Shuto Ring and the Museum Flyover no longer reach into the road above.
+- `--soak` now drives 24 cars into houses at 230 km/h: all blew up and all stood upright on a road afterwards (`NS_POINTS=1` runs the map and this).
+- Passed: the four tests in both builds, `--soak`, `--check` with all its parts, Metal validation on a picture of the explosion, the Windows cross-build.
+- The mesh changed and `assets/baked/world.nsl` was baked again. `assets/windows/light.nsl` was not: that needs a Windows PC.
+- Not tested: real pedals or a real wheel, how the explosion sounds (nobody has listened to it), Windows on a real PC. No independent review of this part.
 
 ## Status, 2026-12-26 (simulation, steering wheel, map marker)
 

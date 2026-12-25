@@ -70,6 +70,12 @@ int Wheeling::learn(int r, const std::vector<WheelAxis>& a, const std::vector<Wh
   if (!r) { if (left) { of[0] = {best->dev, best->axis, was->v, 0, best->v}; return 0; } if ((best->v - was->v) * (of[0].left - was->v) > 0) return 1; of[0].full = best->v; return 0; }
   for (int k = 1; k < r; k++) if (of[k].dev == best->dev && of[k].axis == best->axis && (of[k].full - of[k].rest) * (best->v - was->v) > 0) return 2; of[r] = {best->dev, best->axis, was->v, best->v, 0}; return 0; } // two pedals on one axis, each pulling it its own way, are fine
 
+int Wheeling::press(int r, const std::vector<WheelAxis>& a, Press& p) {
+  for (auto& q : a) { WheelAxis* c = nullptr; for (auto& w : p.calm) if (w.dev == q.dev && w.axis == q.axis) c = &w; if (!c) { p.calm.push_back(q); continue; } if (!c->moved && q.moved) { *c = q; continue; } // the first report after a guess
+    if (of[R_STEER].dev == q.dev && of[R_STEER].axis == q.axis) continue; if (fabsf(q.v - c->v) > std::max(.35f, fabsf(p.peak))) p.dev = q.dev, p.axis = q.axis, p.peak = q.v - c->v; }
+  if (p.axis < 0) return -1; for (auto& q : a) if (q.dev == p.dev && q.axis == p.axis) for (auto& c : p.calm) if (c.dev == q.dev && c.axis == q.axis) { if (fabsf(q.v - c.v) > fabsf(p.peak) * .3f) return -1; int was = ROLES; for (int k = 1; k < ROLES; k++) if (k != r && of[k].dev == q.dev && of[k].axis == q.axis && (of[k].full - of[k].rest) * p.peak > 0) of[k] = {}, was = k; of[r] = {q.dev, q.axis, c.v, c.v + p.peak, 0}; return was; }
+  p = Press(); return -1; }
+
 bool readSony(Devices& d, int product, const uint8_t* r, int n) {
   const bool five = product == 0x0CE6 || product == 0x0DF2; const uint8_t* s; int buttons, lt, rt; // sticks, then where the rest stands behind them
   if (n >= 10 && r[0] == 0x01 && (!five || n != 64)) s = r + 1, buttons = 4, lt = 7, rt = 8; // DualShock 4, and both in the short form Bluetooth starts with

@@ -74,7 +74,7 @@ Settings::Settings() {
     {PAGE_WORLD, "road_guide", "Guide style", "Arrows: green go, yellow hold, red brake. White line: only the way, and it stays when F1 hides everything else", {"ARROWS", "WHITE LINE"}, 0},
 
     {PAGE_CONTROLS, "bindings", "Buttons and keys", "Choose what every key, mouse button and controller button does", {"CHANGE"}, 0},
-    {PAGE_CONTROLS, "wheel_setup", "Steering wheel", "Shows the game which axis is the wheel and which are the pedals. Works with any make", {"SET UP"}, 0},
+    {PAGE_CONTROLS, "wheel_setup", "Wheel and pedals", "Steering wheel, pedals, clutch and handbrake of any make, together or one by one", {"SET UP"}, 0},
     {PAGE_CONTROLS, "driving_mode", "Driving", "Simulation: only the tyres hold the car. Assisted: traction and stability control, and the steering helps", {"SIMULATION", "ASSISTED"}, 0},
     {PAGE_CONTROLS, "drift_setup", "Drift setup", "For simulation: all power to the rear wheels and a third more steering lock. Pull the handbrake, then hold the slide with the throttle", ONOFF, 0},
     {PAGE_CONTROLS, "gearbox", "Gearbox", "Manual: you change gear, down through neutral into reverse. With clutch: no gear goes in unless the clutch is pressed", {"AUTOMATIC", "MANUAL", "MANUAL + CLUTCH"}, 0},

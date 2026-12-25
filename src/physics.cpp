@@ -145,10 +145,10 @@ void World::contact(Car& a, Car* b, f3 cp, f3 n, float depth, float bounce) { //
   f3 rv = a.v + simd_cross(a.w, ra); if (b) rv -= b->v + simd_cross(b->w, rb);
   float vn = simd_dot(rv, n), share = b ? 0.5f : 1; a.p += n * depth * share; if (b) b->p -= n * depth * share;
   if (vn >= 0) return;
-  float k = imass(a, ra, n) + (b ? imass(*b, rb, n) : 0), j = -(1 + (vn < -1.5f ? bounce : 0)) * vn / k; f3 J = n * j;
+  float k = imass(a, ra, n) + (b ? imass(*b, rb, n) : 0), j = -(1 + (vn < -1.5f ? bounce * (1 - .85f * smooth01(12, 45, -vn)) : 0)) * vn / k; /* the harder the hit, the more is spent on crumpling instead of bouncing back */ f3 J = n * j;
   f3 tv = rv - n * vn; float tl = simd_length(tv); if (tl > 0.05f) { f3 t = tv / tl; float kt = imass(a, ra, t) + (b ? imass(*b, rb, t) : 0); J -= t * std::min((b ? .16f : .10f) * j, tl / kt); }
   push(a, ra, J); if (b) push(*b, rb, -J);
-  auto note = [&](Car& c, f3 nn) { float e = -vn; if (e > c.impact) { c.impact = e; c.impactP = cp; c.impactN = nn; } if (tl > 3) c.scrape = std::max(c.scrape, std::min(1.f, tl / 25)); }; note(a, n); if (b) note(*b, -n);
+  auto note = [&](Car& c, f3 nn) { float e = -vn; if (e > c.impact) { c.impact = e; c.impactP = cp; c.impactN = nn; } c.crash = std::max(c.crash, b ? e / 2 : e); if (tl > 3) c.scrape = std::max(c.scrape, std::min(1.f, tl / 25)); }; note(a, n); if (b) note(*b, -n);
 }
 // 2D separating-axis test of oriented boxes; returns depth>0 with the normal toward A.
 static float sat(f2 ca, f2 xa, f2 ha, f2 cb, f2 xb, f2 hb, f2* N, f2* P) {
