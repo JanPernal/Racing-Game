@@ -19,7 +19,7 @@ The title screen offers Shuto Circuit (3 laps), Bayshore Expressway (1 lap), fre
 
 - `src/geometry`, `track`, `physics`, `synth`, `settings`, `controls`, `nav`: portable simulation (480 or 960 Hz), engine and effect sounds, settings table, keys and controllers, route finding.
 - Driving in `physics.cpp`: ABS in every assist level (setting), clutch open while the handbrake is pulled so the revs follow the throttle, manual gearbox (gear 0 neutral, -1 reverse), nitro (`Car::nitro`), slipstream (`World::draught`).
-- The handbrake drags the rear tyres instead of locking them, and in that slide the wheel sets how far the tail hangs out: the block `if (hb && nc >= 3 ...)` in `stepCar`, milder in SIMULATION. `physics_test` steers such slides with every car. For four seconds after it (`slideT`) the steering help also works against the growth of the angle; without that, holding opposite lock spun the car the other way.
+- The handbrake drags the rear tyres instead of locking them, and in that slide the wheel sets how far the tail hangs out: the block `if (hb && nc >= 3 ...)` in `stepCar`, milder in SIMULATION. `physics_test` steers such slides with every car. For four seconds after it (`slideT`) the steering help also works against the growth of the angle; without that, holding opposite lock spun the car the other way. `Car::carry` keeps the car going the way it went when the slide began and only then lets the path bend towards the nose.
 - Computer drivers never break guard rails (`World::smash`) and slow down when they run wide (`aiDrive`).
 - Arrows on the road: `nav.cpp` `ahead()` plans the speed for the bends, closed crossings and slower cars ahead from the car's real brakes; `life.cpp` draws them. They know nothing of red traffic lights. Setting `road_arrows`.
 - Sense of speed: settings `speed_shake`, `speed_blur`, `speed_view`, `speed_wind`.
@@ -52,7 +52,7 @@ Dynamic resolution reacts to missed refreshes, not GPU timestamps. Timestamps in
 
 7 x 7 km, drawn after `docs/reference` (region sketch and road sketch, 5 m per pixel). To change it, edit `tools/world/roads.txt`, then:
 
-    PY=<Blender's python>; $PY tools/world/mapfile.py [picture.png]   # about 40 s, writes assets/map/map.bin
+    PY=<Blender's python>; $PY tools/world/mapfile.py [picture.png]   # about 6 minutes, writes assets/map/map.bin
     build/map_test assets/map/map.bin && cmake --build build && ctest --test-dir build
 
 - `biome.py` regions, `plan.py`/`net.py` roads, junctions, interchanges and side streets, `height.py` land and road heights, `mapfile.py` everything into one file.
@@ -74,14 +74,16 @@ Dynamic resolution reacts to missed refreshes, not GPU timestamps. Timestamps in
 - Barriers are chains of rails, not boxes: separate boxes made cars stop dead at their joints.
 - The ground beside a road is one line, `Track::beside()`, used by both the drawn strips (`road()` in `world.cpp`) and the physics (`Net::ground`). Asphalt wins over shoulders, shoulders of neighbouring roads blend, land counts where it is higher. `track.cpp` shapes the land to match: `press()` under the roads, then banks and embankments, then `decks()` marks what now hangs in the air as bridge. `map_test` counts steps beside the roads, `physics_test` drives along the verges.
 - Tunnel mouths (`portal()` in `world.cpp`): the wing walls go on the side away from the twin carriageway.
+- Town streets climb and fall with low hills made in `height.py` (kept flat round the interchange at (-765, -413), whose ramps would get too steep). `net.py` adds roads on another level: Ginza, Harbour and Museum Flyover, Central and Akiba Tunnel. `structures()` in `mapfile.py` decides what is bridge and what is tunnel.
+- Car parks (`Scene::carParks`): `siteCarParks()` in `places.cpp` finds the sites and levels the land before the mesh is built, `carPark()` builds floors, ramps and stalls. One lot with a basement before the shopping centre, three garages with 3 or 4 floors up, two of them with a basement. Floors are `Net::paved` entries with a slope (`g`): `deck` has others above or below it, `pit` lies under the land, which `Ground::terrain()` cuts open above it. `Net::ground` gives the highest floor not above the asker, so always ask with the height you are at; `Net::ceiling` gives the underside of the next one. `Game::indoors` keeps the outside cameras on the car's own floor, in replays too.
 - Level crossings: the barriers stand square to the road, as far back as every part of them, raised or lowered, needs to clear the trains (at least 2 m of air). An arm is not a placed prop: its collider (`Crossing::arm`) lies far above the world while the arm is up, its break has `Stuff` ARM and an id below -1 (`Scene::armId`), `snapped` hides it.
-- Traffic follows its lane without tyre physics until something hits it, then it becomes a free body.
+- Traffic follows its lane without tyre physics until something hits it, then it becomes a free body. `World::clearOf` finds how far aside it must keep to pass parked cars and wrecks; it slows down to be across in time, lets oncoming cars go first, and stops where there is no way past. `turnAt` knows the next turn before the car gets there, so it signals (`Car::signal`, 1 left, 2 right; `Game::winks`).
 
 ## Light, wreckage and film
 
 - `Game::daylight` puts the sun and moon where they stand over Tokyo in late October; `Frame.key` is whichever lights the scene. The daytime sky is a small lookup table (`skyLut`). Daylight probes are baked once as sky visibility and scaled by the sky, so the clock can run freely.
 - Grading follows the light (`Frame.grade`), setting "Colour style". Lamps switch on by dusk (`lampOn`).
-- What can break has a `Stuff` and a `strength` (closing speed in m/s). Bridge and tunnel walls, buildings and utility poles are SOLID; small rocks burst (ROCK), bamboo fences shatter (PANEL), traffic lights and sign masts shear off like lamps (POLE; their lenses belong to the prop and go dark with it); every tree breaks, thicker trunks needing more speed (`TREES` in `physics.h`, about 15 to 50 km/h). Street lamps break and go out (`Scene::lampLog` links a lamp to its lights); lamps on bridges stay. `World::mend` puts things back after ten minutes (`MEND`), once they are out of sight.
+- What can break has a `Stuff` and a `strength` (closing speed in m/s). Bridge and tunnel walls and buildings are SOLID; utility poles shear off and their cables vanish with them (`Scene::ties`); small rocks burst (ROCK), bamboo fences shatter (PANEL), traffic lights and sign masts shear off like lamps (POLE; their lenses belong to the prop and go dark with it); every tree breaks, thicker trunks needing more speed (`TREES` in `physics.h`, about 15 to 50 km/h). Street lamps break and go out (`Scene::lampLog` links a lamp to its lights); lamps on bridges stay. `World::mend` puts things back after ten minutes (`MEND`), once they are out of sight.
 - Water (`World::waterAt`, step of `Car` in physics.cpp): the car wades (`Car::wade`, share of its height under water), floats, paddles on at up to 19 km/h, fills up (`Car::soak`) and sinks after about 8 s. Covered for .3 s, `Game::update` fades to black over a second, puts it on the nearest road and fades in (`drown`).
 - F1 (`A_HIDE`) hides the interface and the road arrows (`Game::bare`); menus, replays and the finish still show.
 - A `Model` starts with its pure window triangles (`solid`), which are left out of the G-buffer and ray tracing; `glassFS` lays the panes over the picture.
@@ -91,7 +93,7 @@ Dynamic resolution reacts to missed refreshes, not GPU timestamps. Timestamps in
 
 ## Settings
 
-"Dashcam" (`S_DASHCAM`, off by default, `Frame.loose.z` in the shaders): `dashcam()` in 5_post.metal replaces the last pass: lens distortion, soft smeared picture, glow, stars and wiper smears round lamps, crushed blacks, sodium tint at night, black shade and a burnt-out sky by day. `dashGrade()` turns light into screen values; on its result the picture is sharpened too much (dark and bright lines along edges) and then squeezed like cheap video: every block of about 8 pixels at 600 lines keeps its mean and slope in coarse steps, finer detail stays only where it is strong, colour is kept per block, and all of it gets coarser with speed. By day `composite` also takes 45% off the light in the shade and half off signs, and `Game::fill` nearly switches off headlights outside tunnels (`sunk`). `Game::applySettings` also draws at 64% of the resolution and caps shadows, reflections, fog and detail, whatever the other settings say. The basic version has a shorter one in basic.hlsl.
+"Dashcam" (`S_DASHCAM`, off by default, `Frame.loose.z` in the shaders): `dashcam()` in 5_post.metal replaces the last pass: lens distortion, soft smeared picture, glow, stars and wiper smears round lamps, crushed blacks, sodium tint at night, black shade and a burnt-out sky by day. `dashGrade()` turns light into screen values; the picture is then diffused: neighbours that look alike flow into each other, strong edges stay, colour spreads wider than brightness. No blocks: the owner found them far too pixelated. By day `composite` also takes 45% off the light in the shade and half off signs, and `Game::fill` nearly switches off headlights outside tunnels (`sunk`). `Game::applySettings` also draws at 64% of the resolution and caps shadows, reflections, fog and detail, whatever the other settings say. The basic version has a shorter one in basic.hlsl.
 Texture filter, shadow, occlusion, reflection, fog and water levels are compiled into the shaders; a change rebuilds them in the background and swaps them in.
 Not built: tessellation and texture streaming. Surfaces are computed from small tiling textures, so everything fits in about 1 GB and there is nothing to stream.
 NVIDIA Reflex and DLSS (in the Windows version) and exclusive full screen do not exist on a Mac; "Low latency: on + boost" starts each frame as late as possible instead.
@@ -108,8 +110,8 @@ DirectX 12 with ray tracing, the same picture as here, and a basic version on Di
 
 ## Tools (no window needed)
 
-- `--check`: finds anything solid standing on a road, then drives every road in the middle and along both edges looking for sudden stops. Run it after every map change.
-- `--intro` films the start, `--replay s` plays the last stretch back for s seconds, `--hour h` sets the clock, `--steer s t` drives by hand from second t, `--from x z degrees km/h` starts on open ground there, at full throttle straight on.
+- `--check`: finds anything solid standing on a road, then drives every road in the middle and along both edges looking for sudden stops. Run it after every map change. It also drives 540 cars of traffic for two minutes, with the level crossings closing, and one car through every floor of every garage; `NS_TRAFFIC=1` does only these two (15 s). The app reads its own copy of `map.bin`: build before you check or bake.
+- `--intro` films the start, `--replay s` plays the last stretch back for s seconds, `--hour h` sets the clock, `--steer s t` drives by hand from second t, `--from x z degrees km/h` starts on open ground there, at full throttle straight on; `NS_UP=m` starts on the first floor or road below that many metres above the land.
 - `--pads [s]`: every button of an imaginary controller through the whole input code, then live values of connected ones. `--press action s` (names as in the settings file) holds an action from second s in a `--shot`, `--drag x y` turns the camera with the right mouse button.
 - `--soak`: replays, a finished race, then ten simulated minutes of random driving and menu keys; fails on NaN, falling out of the world or too many instances.
 - `--roam 0-11` or `--course 0-1` with `--shot` and `--pace` picks the place.
@@ -139,6 +141,17 @@ DirectX 12 with ray tracing, the same picture as here, and a basic version on Di
 - Reflections (setting "ray traced"): every second pixel per frame, cars every pixel; `temporal` fills the gaps (alpha -1 in `reflRaw`).
 - Tried on the big map and dropped, no measurable gain: thinning distant trees (0.7M triangles fewer), drawing only the painted marks in view, 48 or 96 hiding buildings. The G-buffer has no single expensive group: buildings, props, leaves and cars cost about the same each.
 - `--bench` also prints simulation and encoding time, triangles per detail level and how many boxes buildings hid. The chip has no fan: compare versions by alternating runs, never one after the other.
+
+## Status, 2026-12-25 (levels, garages, considerate traffic)
+
+- New: everything above about hills, flyovers, road tunnels, car parks, traffic, poles, the longer slide, the diffused dashcam look; the chase cameras climb and look down on a descent (`fall` in `Game::camera`); blue P markers on both maps.
+- Town streets: mean slope 3.0% (before 2.1%), median 2.2% (0.7%). `map_test`: 0 problems.
+- `--check`: 212,756 samples, 2 blocked (the bridge railing at the start of Suburb Avenue), 0 sudden stops. Traffic: 0 of 540 cars stuck, 3 long buses clip a bicycle, a vending machine and a signal post at tight corners. All four car parks driven through on every floor.
+- Passed: the four tests in both builds, `--soak`, `--pads`, Metal API and shader validation with the look on and off. The Windows version compiles and links with MinGW, nothing of it was run.
+- `physics_test` now asks for 20 instead of 30 degrees between the paths of full and opposite lock with steering help, because the path bends later on purpose.
+- `--bench`, rain at night, 2136x1340, sustained at full load, two runs alternating with the version before, on a hot machine with macOS indexing files: without the dashcam look 28 to 29 ms (before 28 to 30), with it 21 to 22 ms (before 24).
+- `assets/baked/world.nsl` was baked again, `assets/windows/light.nsl` was not (needs a Windows PC).
+- An independent review found traffic steering round lowered barriers, driving into wrecks in a turn (196 of 200 junctions, now 0) and dodging one wreck into another; also replays inside garages and indicators in replays. All fixed.
 
 ## Status, 2026-12-24 (dashcam look, water, more to break)
 

@@ -19,6 +19,7 @@ def tidy(m, loop, gap, least, keep=None):         # close short gaps, then drop 
     return m
 def structures(roads, o):                         # bridge and tunnel flags of every node
     K, y, g, zone, st = o['K'], o['y'], o['ground'], o['zone'], o['start']; town = np.isin(zone, (CITY, MODERN)); T = TUNNEL[K]; B = np.where(town & (K != KI['small']) & (K != KI['main']), 2.6, BRIDGE[K]); water = g < SEA_Y + 1; lk = biome.lake(*o['P'].T)
+    lv = height.level_of(roads)[o['R']]; e_ = np.minimum(o['S'], np.concatenate([np.full(b - a, o['S'][b - 1]) for a, b in zip(st[:-1], st[1:])]) - o['S']); T = np.where(lv < 0, np.where(e_ > 124, 3.5, 7.7), T); B = np.where(lv > 0, 2.2, B)   # past its ramps a road tunnel in town stays covered: sculpt() piles up what is missing
     free = np.ones(len(y), bool)                  # nothing may join inside a tunnel
     for k, r in enumerate(roads):
         for e in (0, 1):
@@ -43,10 +44,10 @@ def fine(roads, o, br, tun):                      # everything at 4 m: list of d
         out.append(dict(road=r, kind=r.kind, name=r.name, loop=r.loop, p=np.stack([r.p[:, 0], y, r.p[:, 1]], 1), bridge=br[s][near], tunnel=tun[s][near], zone=o['zone'][s][near], s=S_, L=L))
     return out
 def sculpt(H, F, log=print):
-    H = H.copy().astype(np.float64); P, T, Y, SL, W_, KK, BR, TU, TOWN = [], [], [], [], [], [], [], [], []
+    H = H.copy().astype(np.float64); P, T, Y, SL, W_, KK, BR, TU, TOWN, LV = [], [], [], [], [], [], [], [], [], []
     for f in F:
-        t = tang(f['p'][:, [0, 2]], f['loop']); y = f['p'][:, 1]; g = np.gradient(y) / 4 if len(y) > 1 else y * 0; P.append(f['p'][:, [0, 2]]); T.append(t); Y.append(y); SL.append(g); W_.append(np.full(len(y), HW[f['kind']] if f['kind'] != 'river' else 7.)); KK.append(np.full(len(y), KI[f['kind']])); BR.append(f['bridge']); TU.append(f['tunnel']); TOWN.append(np.isin(f['zone'], (CITY, MODERN)))
-    P, T, Y, SL, W_, KK, BR, TU, TOWN = map(np.concatenate, (P, T, Y, SL, W_, KK, BR, TU, TOWN)); river = KK == KI['river']; open_ = ~BR & ~TU; core = W_ + np.where(river, 2, np.where((KK == KI['main']) | (KK == KI['small']), np.where(TOWN, 4.6, 2.6), 2.4))
+        t = tang(f['p'][:, [0, 2]], f['loop']); y = f['p'][:, 1]; g = np.gradient(y) / 4 if len(y) > 1 else y * 0; P.append(f['p'][:, [0, 2]]); T.append(t); Y.append(y); SL.append(g); W_.append(np.full(len(y), HW[f['kind']] if f['kind'] != 'river' else 7.)); KK.append(np.full(len(y), KI[f['kind']])); BR.append(f['bridge']); TU.append(f['tunnel']); TOWN.append(np.isin(f['zone'], (CITY, MODERN))); LV.append(np.full(len(y), getattr(f['road'], 'level', 0)))
+    P, T, Y, SL, W_, KK, BR, TU, TOWN, LV = map(np.concatenate, (P, T, Y, SL, W_, KK, BR, TU, TOWN, LV)); river = KK == KI['river']; open_ = ~BR & ~TU; core = W_ + np.where(river, 2, np.where((KK == KI['main']) | (KK == KI['small']), np.where(TOWN, 4.6, 2.6), 2.4))
     def spread(sel, rad):                        # cells near samples: flat cell index, distance beyond the core, height of the road there
         r = int(rad // CELL) + 1; dz, dx = np.meshgrid(np.arange(-r, r + 1), np.arange(-r, r + 1), indexing='ij'); dz, dx = dz.ravel(), dx.ravel(); k = np.hypot(dx, dz) <= r + .5; dz, dx = dz[k], dx[k]; idx = np.nonzero(sel)[0]
         for a in range(0, len(idx), 6000):
@@ -56,9 +57,10 @@ def sculpt(H, F, log=print):
         D = np.full(N * N, 1e9); V = np.zeros(N * N)
         for c, d, y, i, al in spread(sel, rad): np.minimum.at(D, c, d); k = d <= D[c] + 1e-9; V[c[k]] = y[k]
         return D.reshape(N, N), V.reshape(N, N)
-    D, V = near(open_, 60); keepc = core; core = W_; edge = near(~TU & ~river, 80)[0]; core = keepc
+    D, V = near(open_ & (LV == 0), 60); keepc = core; core = W_; edge = near(~TU & ~river, 80)[0]; core = keepc
     for sig in (26, 10, 4):                       # lean the land towards the roads, wide first
         c = D <= 0; w = blur(c.astype(float), sig); H += blur(np.where(c, V - H, 0), sig) / np.maximum(w, 1e-4) * np.clip(w * (3 if sig > 5 else 2.4), 0, 1) * np.where(c, 0, 1); H[c] = V[c]
+    D, V = near(open_, 60)                        # the way down into a tunnel or up to a bridge cuts into the land without bending what lies around it
     lo = np.full(N * N, -1e9); hi = np.full(N * N, 1e9)
     for c, d, y, i, al in spread(open_, 44):
         e = np.maximum(d, 0); k = np.where(TOWN[i], .32, .62); rock = np.where(Y[i] > 60, 1.15, .75); np.minimum.at(hi, c, y + np.where(river[i], 40, 1) * 0 + e * rock * np.minimum(1, e / 5 + .25)); np.maximum.at(lo, c, y - e * k * np.minimum(1, e / 5 + .25))

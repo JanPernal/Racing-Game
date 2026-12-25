@@ -47,14 +47,13 @@ inline float3 dashcam(constant Frame& F, float ev, float2 suv, float2 px, textur
   const float3 warm = float3(1.10, .97, .80);
   float gl = 0; for (int k = 0; k < 2; k++) { float n = k ? 9.0 : 4.6; float2 p = suv * float2(asp, 1) * n + float2(3.7, 1.3) * float(k); int2 id = int2(floor(p)); float r0 = h21(id, 71 + k); float r = length(p - float2(id) - .5 - (float2(h21(id, 73 + k), h21(id, 79 + k)) * .4 - .2)), R = .06 + .13 * r0; if (r0 > .66) gl += smoothstep(R, R * .82, r) * (.55 + .45 * smoothstep(R * .5, R, r)) * (r0 - .5); } // specks on the glass, out of focus
   float3 veil = halo * mix(warm, float3(1), day * .7) * mix(.150, .035, day) * F.look.y + star * float3(1.05, .97, .88) * mix(.62, .14, day) + (halo * .050 + bloom.sample(sClamp, float2(.5, .42), level(0)).rgb * .022) * gl * mix(1.0, .35, day);
-  // Its processor sharpens far too much: dark and bright lines along every edge, but not where the lens itself is soft.
-  float keep = mix(.80, .92, day); float3 blur = dashGrade(F, ev, day, r2, c * keep + veil), fine = dashGrade(F, ev, day, r2, soft.sample(sClamp, uv, level(0)).rgb * keep + veil); c = blur + (fine - blur) * mix(1.0, 2.2, day) * (1 - .8 * edge) * (1 - .55 * go);
-  // Then the video is squeezed. A block keeps its mean and its slope, both in coarse steps; finer detail survives only where it is strong, less of it at speed and late after a key frame. Colour is kept per block.
-  float cell = 8 * max(F.outRes.y / 600, 1.0); float2 b = floor(px / cell), f = px / cell - b; float3 s4[4]; for (int k = 0; k < 4; k++) { float2 q = ((b + .25 + .5 * float2(float(k & 1), float(k >> 1))) * cell / F.outRes - .5) * float2(asp, 1); s4[k] = dashGrade(F, ev, day, r2, soft.sample(sClamp, uv + (dashLens(q) - dashLens(d)) / float2(asp, 1), level(0)).rgb * keep + veil); }
-  float3 mean = (s4[0] + s4[1] + s4[2] + s4[3]) * .25; float lm = lum(mean), gx = lum(s4[1] + s4[3] - s4[0] - s4[2]) * .5, gy = lum(s4[2] + s4[3] - s4[0] - s4[1]) * .5, l = lum(c);
-  float quant = (.024 + .034 * go) * (.7 + .6 * h21(int2(b), F.frame / 12)) * (.8 + .4 * fract(t * 1.6)), base = round(lm / quant * 2) * quant * .5 + round(gx / quant) * quant * (f.x - .5) * 2 + round(gy / quant) * quant * (f.y - .5) * 2, res = l - base; base += res * smoothstep(quant * .5, quant * 2.2, abs(res));
-  c = base + mix(c - l, mean - lm, .55);
-  float2 grain = floor(px / max(F.outRes.y / 540, 1.0)); float n0 = h21(int2(grain), F.frame) - .5, n1 = h21(int2(grain / 4), F.frame / 3) - .5; l = lum(saturate(c)); c += (n0 * .022 + n1 * .010) * (1.2 - l) * mix(1.0, .6, day); // noise that compression has already smeared into small blocks
+  // A small sensor and a slow lens: like runs into like. Every point takes in its surroundings, but only what is about as bright, so surfaces melt together while the road, the cars and the lamps keep their outline.
+  // Colour spreads further than light. Always the same pattern of samples: nothing flickers and no grid shows. The middle, where the road is, stays clearest.
+  float R = (.0042 + .0038 * go) * mix(.46, 1.35, smoothstep(.0, .35, r2)); c *= ev; c /= 1 + lum(c); float l0 = lum(c), sum = 1; float3 like = c, all = c;
+  for (int i = 0; i < 16; i++) { float a = float(i) * 2.39996, r = sqrt((float(i) + .5) / 16) * R; float3 s = soft.sample(sClamp, uv + float2(cos(a) / asp, sin(a)) * r, level(0)).rgb * ev; s /= 1 + lum(s); float k = exp(-sq((lum(s) - l0) / .15)); like += s * k; sum += k; all += s; }
+  like /= sum; all /= 17; float ll = lum(like), la = lum(all); like = mix(like, all * (ll / max(la, 1e-4)), .6); like /= max(1 - lum(like), .02) * ev; all /= max(1 - la, .02) * ev;
+  float keep = mix(.80, .92, day); c = dashGrade(F, ev, day, r2, like * keep + veil); c += (c - dashGrade(F, ev, day, r2, all * keep + veil)) * .55 * (1 - .8 * edge); // and a soft line along the edges, as its processor draws it
+  c += (h21(int2(px), F.frame) - .5) * .016 * (1.2 - lum(saturate(c))) * mix(1.0, .6, day);
   return max(c, 0.0) * rim; }
 fragment float4 finalFS(FVary i [[stage_in]], constant Frame& F [[buffer(0)]], const device ExposureState& E [[buffer(1)]], texture2d<float> src [[texture(0)]], texture2d<float> bloom [[texture(1)]], texture2d_array<float> texA [[texture(2)]], texture2d<float> lens [[texture(3)]]) {
   if (F.loose.z > .5) { float3 k = dashcam(F, E.ev, i.uv, i.pos.xy, lens, bloom);

@@ -41,13 +41,15 @@ def regions():                                    # region number on the 16 m gr
 # ground made in the sea: x0, z0, x1, z1, height; the airport and the container port (src/places.cpp builds on them)
 PADS = [(-2560, 480, -1640, 1540, 4.2), (-2060, 2580, -1580, 3080, 4.2)]
 def land():                                       # the land before any road: heights on the 4 m grid
-    X, Z, b, lk = regions(); rng = np.random.default_rng(11); T = np.array([10., 13, 15, 6, 88, 84, 76, 330, -14]); A = np.array([.4, 1.6, 3.5, 1.5, 24, 24, 26, 95, 1.])
+    X, Z, b, lk = regions(); rng = np.random.default_rng(11); T = np.array([18., 18, 17, 6, 88, 84, 76, 330, -14]); A = np.array([.4, 1.6, 3.5, 1.5, 24, 24, 26, 95, 1.])
     t = T[b]; amp = A[b]; west = (b == NATURE) & (X < 0) & (Z > -1700); t[west] = 24; amp[west] = 9; south = (b == ALPS) & (Z > 2600); t[south] = 210; amp[south] = 40; se = (b == HILLS) & (Z > 0); t[se] = 105; amp[se] = 30
     nw = (b == ALPS) & (X < -900); t[nw] = 170; amp[nw] = 40
     d = away(b == SEA, 60) * 16; s = blur(t * (b != SEA), 9.); amp = blur(amp, 7.)
     near = lambda x: x * x * (3 - 2 * x); s = np.minimum(s, 1.6 + d * .055 + np.maximum(d - 120, 0) * .5); s = blur(s, 1.6)
     n1 = noise(449, 16, 620, rng); n2 = noise(449, 16, 300, rng); n3 = noise(449, 16, 140, rng); rid = 1 - 2 * np.abs(noise(449, 16, 900, rng)); rid2 = 1 - 2 * np.abs(noise(449, 16, 380, rng)); wild = np.clip((amp - 40) / 50, 0, 1)
-    h = s + amp * near(np.clip(d / 260, 0, 1)) * ((.62 * n1 + .34 * n2 + .13 * n3) * (1 - wild) + (.75 * rid + .4 * rid2 + .16 * n3) * wild); h = np.where(b == SEA, SEA_Y - .4 - np.minimum(away(b != SEA, 60) * 16 * .06, 15), np.maximum(h, 1.2)); h = blur(h, 1.1)
+    hills = blur(np.array([19., 14, 7, 0, 0, 0, 0, 0, 0])[b], 8.) * (.8 * noise(449, 16, 290, np.random.default_rng(23)) + .35 * noise(449, 16, 170, np.random.default_rng(29)))   # the towns lie on low hills, so their streets climb and fall
+    calm = np.clip((np.hypot(X + 765, Z + 413) - 200) / 300, 0, 1)   # a tight interchange keeps the low, level ground it was laid out for
+    h = s - 2.5 * (1 - calm) + hills * calm * near(np.clip((d - 60) / 300, 0, 1)) + amp * near(np.clip(d / 260, 0, 1)) * ((.62 * n1 + .34 * n2 + .13 * n3) * (1 - wild) + (.75 * rid + .4 * rid2 + .16 * n3) * wild); h = np.where(b == SEA, SEA_Y - .4 - np.minimum(away(b != SEA, 60) * 16 * .06, 15), np.maximum(h, 1.2)); h = blur(h, 1.1)
     ld = away(~lk, 30) * 16; lo = away(lk, 30) * 16; shore = LAKE_Y + 1.4 + lo * .035; k = near(np.clip(1 - lo / 330, 0, 1)); h = h * (1 - k) + np.minimum(h, shore + lo * .1) * k; k = near(np.clip(1 - lo / 90, 0, 1)); h = h * (1 - k) + shore * k; h = np.where(lk, LAKE_Y + .8 - np.minimum(ld * .09, 8), h); h = blur(h, .7)
     a = -HALF + np.arange(N) * 4.; XX, ZZ = np.meshgrid(a, a); H = cubic(h); rough = bilinear(amp, XX, ZZ, 16.); H += rough * near(np.clip(bilinear(d, XX, ZZ, 16.) / 200, 0, 1)) * (.05 * noise(N, 4, 62, rng) + .025 * noise(N, 4, 27, rng)) * np.where(bilinear(lo, XX, ZZ, 16.) < 30, 0, 1)
     for x0, z0, x1, z1, y in PADS: H[(XX >= x0) & (XX <= x1) & (ZZ >= z0) & (ZZ <= z1)] = y; b[(X >= x0) & (X <= x1) & (Z >= z0) & (Z <= z1)] = MODERN
@@ -56,7 +58,7 @@ def cubic(h):                                     # 16 m grid to 4 m, B-spline, 
     n = h.shape[0]; t = np.arange(N) / 4.; i = np.minimum(t.astype(int), n - 2); f = t - i; g = np.pad(h, 1, 'edge'); w = [(1 - f) ** 3 / 6, (3 * f ** 3 - 6 * f ** 2 + 4) / 6, (-3 * f ** 3 + 3 * f ** 2 + 3 * f + 1) / 6, f ** 3 / 6]; g = np.pad(g, ((0, 1), (0, 1)), 'edge')
     a = sum(w[k][:, None] * g[i + k] for k in range(4)); return sum(w[k][None, :] * a[:, i + k] for k in range(4))
 def lean(H, o, roads):                            # the wide shape of the land gives way to the lanes and streets that cross it
-    k = np.isin(o['K'], [KI[n] for n in ('main', 'small', 'ring', 'ramp')]) & ~o['over'] & ~o['under'] & ~biome.lake(*o['P'].T); P, y = o['P'][k], o['y'][k]; H = H.astype(float)
+    k = np.isin(o['K'], [KI[n] for n in ('main', 'small', 'ring', 'ramp')]) & ~o['over'] & ~o['under'] & (level_of(roads)[o['R']] == 0) & ~biome.lake(*o['P'].T); P, y = o['P'][k], o['y'][k]; H = H.astype(float)
     for sig in (34, 15, 7):
         i = np.clip(np.round((P + HALF) / 4).astype(int), 1, N - 2); w = np.zeros(N * N); v = np.zeros(N * N); g = bilinear(H, P[:, 0], P[:, 1], 4.); c = i[:, 1] * N + i[:, 0]; np.add.at(w, c, 1); np.add.at(v, c, y - g); w = blur(w.reshape(N, N), sig); v = blur(v.reshape(N, N), sig); full = 8 / 4 * sig * 2.507 ; H += v / np.maximum(w, 1e-7) * np.clip(w * full * 1.6, 0, 1)
     return H.astype(np.float32)
@@ -114,6 +116,8 @@ def near_pairs(P, H, R, cell=32.):                # all pairs of nodes of differ
         q = key + dx * 10000 + dz; a = np.searchsorted(K, q, 'left'); b = np.searchsorted(K, q, 'right'); n = b - a; i = np.repeat(np.arange(len(P)), n); j = o[np.repeat(a, n) + np.arange(n.sum()) - np.repeat(np.cumsum(n) - n, n)]
         k = (R[i] != R[j]) & ((i < j) if dx == dz == 0 else True); i, j = i[k], j[k]; k = np.hypot(*(P[i] - P[j]).T) < H[i] + H[j] + .8; I.append(i[k]); J.append(j[k])
     I, J = np.concatenate(I), np.concatenate(J); s = R[I] > R[J]; I[s], J[s] = J[s], I[s].copy(); return I, J
+def level_of(roads): return np.array([getattr(r, 'level', 0) for r in roads])
+DEEP = 10.6                                        # how far a road tunnel in town lies below the streets
 def solve(roads, H0, b16, log=print, quick=False):
     ST = 8.; P, R, S, K, start, first, loops = [], [], [], [], [], 0, []
     for k, r in enumerate(roads):
@@ -129,6 +133,8 @@ def solve(roads, H0, b16, log=print, quick=False):
     for k, r in enumerate(roads):                 # follow the land as closely as the kind of road does
         sl = slice(start[k], start[k + 1]); y = (y0 + lift)[sl]
         y0[sl] = y if r.kind == 'river' else smooth(np.stack([y, y], 1), min(ALONG[KI[r.kind]], length(r) / 5), ST, r.loop)[:, 0]
+        if getattr(r, 'level', 0):                 # up onto its bridge, or down into its tunnel, over the first 130 m
+            e_ = np.minimum(S[sl], S[sl][-1] - S[sl]); y0[sl] += (7.2 if r.level > 0 else -DEEP) * np.clip((e_ - 14) / 105, 0, 1)
         if r.kind != 'river':                      # nearest line that is never too steep: half way between the two envelopes
             y = y0[sl]; g_ = STEEP[KI[r.kind]] * .85 * length(r) / max(1, len(y) - (0 if r.loop else 1)); t = np.concatenate([y] * 3) if r.loop else y; q = np.arange(len(t)) * g_
             lo = np.maximum(np.maximum.accumulate(t + q) - q, np.maximum.accumulate((t - q)[::-1])[::-1] + q); hi = np.minimum(np.minimum.accumulate(t - q) + q, np.minimum.accumulate((t + q)[::-1])[::-1] - q); t = .5 * (lo + hi); y0[sl] = t[len(y):2 * len(y)] if r.loop else t
@@ -178,7 +184,7 @@ def solve(roads, H0, b16, log=print, quick=False):
         if not len(ii): continue
         oo = np.argsort(ii); ii, jj = ii[oo], jj[oo]; cutp = np.nonzero(np.diff(ii) > 3)[0] + 1; X = crossings(A, B)
         for gi, gj in zip(np.split(ii, cutp), np.split(jj, cutp)): c = P[gi].mean(0); ext = np.hypot(*(P[gi] - c).T).max() + 14; groups.append((r, q, gi, gj, any(np.hypot(*(x[2] - c)) < ext for x in X)))
-    soft = np.where(dual | (K == KI['rail']), .012, np.where(K == KI['ramp'], .002, .05)); lock = K == KI['river']; mv = np.where(lock, 0, MOVE[K]); steep = np.where(flat, .035, 1) ; steep = np.minimum(STEEP[K], steep); edge = np.nonzero(e)[0]; en = nxt[edge]; mid = np.nonzero(f)[0]
+    soft = np.where(dual | (K == KI['rail']), .012, np.where(K == KI['ramp'], .002, np.where(level_of(roads)[R] != 0, .2, .05))); lock = K == KI['river']; mv = np.where(lock, 0, np.where(level_of(roads)[R] != 0, 5., MOVE[K])); steep = np.where(flat, .035, 1) ; steep = np.minimum(STEEP[K], steep); edge = np.nonzero(e)[0]; en = nxt[edge]; mid = np.nonzero(f)[0]
     far = []                                      # the same limits over longer stretches, or a road would need tens of thousands of rounds to spread a climb out
     for h in (3, 9, 27):
         a_, m_, b_ = [], [], []
@@ -216,6 +222,7 @@ def solve(roads, H0, b16, log=print, quick=False):
         ra, qa = eff(r, gi), eff(q, gj); c = P[gi].mean(0); known = min(((np.hypot(*(p - c)), u_ == (ra == a_)) for a_, b_, p, u_ in chosen.get((min(ra, qa), max(ra, qa)), [])), default=None)
         if ra == qa: near = np.hypot(*(P[gi] - P[gj]).T) < HWK[K[gi]] + HWK[K[gj]] - .5; ei.append(gi[near]); ej.append(gj[near]); continue
         if 'river' in rk: up = ka != 'river' if abs(d) < 14 or (ka == 'river') == (d < 0) else d > 0; gap = 3.4 if (up and kb == 'river') or (not up and ka == 'river') else 9.
+        elif getattr(A, 'level', 0) != getattr(B, 'level', 0): up = getattr(A, 'level', 0) > getattr(B, 'level', 0); gap = 8.3 if min(getattr(A, 'level', 0), getattr(B, 'level', 0)) < 0 else 7.4 if 'rail' in rk else 6.5
         elif x and 'rail' in rk and rk & {'main', 'small'} and zc != CITY and np.hypot(*(wide - c).T).min() < 70: up = kb == 'rail'; gap = 7.4; log('road over the railway beside a motorway', A.name, B.name, c.round())   # no room there to come down to the track
         elif x and 'rail' in rk and rk & {'main', 'small'} and zc != CITY: ei.append(gi); ej.append(gj); nlevel += 1; level.append((r, q, P[gi].mean(0))); continue
         elif not x and (abs(d) < 3.6 and not (rk & {'autobahn', 'highway'} and rk & {'main', 'small', 'ring', 'rail'}) or rk <= {'main', 'small', 'ring'}): 

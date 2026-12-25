@@ -42,7 +42,7 @@ struct Terrain {
   float roadEdge(float x, float z) const;           // metres to the edge of the nearest road above ground, up to about 80; quick lookup for placing things
   float& v(int x, int z) { return h[size_t(z) * W + size_t(x)]; } float v(int x, int z) const { return h[size_t(z) * W + size_t(x)]; }
 };
-struct Paved { f2 c, ax, h; float y; }; // hard ground beside the roads: centre, direction of its x axis, half sizes, height
+struct Paved { f2 c, ax, h; float y; f3 g{0, 0, 0}; bool deck = false, pit = false; float at(f2 l) const { return y + g.x * l.x + g.y * l.y + g.z * l.x * l.y; } }; // hard ground beside the roads: centre, direction of its x axis, half sizes, height, and how that changes along x, z and both. deck: a floor of a garage, with others over or under it; pit: its lowest one below the ground, the land does not count above it
 inline bool onPad(float x, float z) { return (x > -2560 && x < -1640 && z > 480 && z < 1540) || (x > -2060 && x < -1580 && z > 2580 && z < 3080); } // the airport and the container port, as PADS in tools/world/height.py
 struct Net {
   std::vector<Paved> paved;
@@ -51,6 +51,7 @@ struct Net {
   int find(const char* name, int part = 0) const; // index of the part-th road called so, or -1
   // Height, normal and surface under (x,z) for something at height y.
   float ground(float x, float z, float y, f3* n = nullptr, bool* onRoad = nullptr, int* road = nullptr) const;
+  float ceiling(float x, float z, float y) const; // underside of the lowest garage floor above a point, 1e9 in the open
   struct Near { int road = -1; Track::Hit h; float dist = 1e9f; };
   Near nearest(float x, float z, float y = -1e9f, bool rails = false) const;  // closest road of all, any distance; rails: railways and rivers count too
   int covers(float x, float z, float y, int self = -1, float margin = 0, bool rails = false) const; // road (other than self) whose asphalt lies here, or -1; rails: railways instead

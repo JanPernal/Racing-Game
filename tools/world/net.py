@@ -401,6 +401,16 @@ CLOVER = [('Shuto Ring', 'West Kaigan Highway'), ('Shuto Ring', 'Neon Highway')]
 TRUMPET = [('West Kaigan Highway', 0, 'Yama Highway'), ('Neon Highway', 0, 'Yama Highway'), ('Yama Highway', 1, 'Neon Highway'), ('Hills Highway', 0, 'Yama Highway'), ('Hills Highway', 1, 'Neon Highway'), ('Neon Highway', 1, 'Shuto Ring')]
 DIAMOND = [('Shuto Ring', 'Pine Valley Road'), ('Shuto Ring', 'Temple Highway', (1155, 640)), ('Shuto Ring', 'Lake Avenue'), ('Shuto Ring', 'Garden Avenue', (570, 815)), ('Shuto Ring', 'Ring West'), ('Shuto Ring', 'Kitsune Pass', (1103, 405)), ('Shuto Ring', 'South Avenue'),
     ('Yama Highway', 'Summit Avenue'), ('Yama Highway', 'Wind Farm Road'), ('Hills Highway', 'Skyline Boulevard'), ('Yama Highway', 'Riverside Avenue'), ('Yama Highway', 'Stadium Road'), ('West Kaigan Highway', 'Lake Avenue'), ('Neon Highway', 'Riverside Avenue')]
+# roads on another level in the city: name, +1 over or -1 under the streets, the two main roads it joins and about where
+LEVELS = [('Ginza Flyover', 1, 'Riverside Avenue', (605, 1401), 'Central Avenue', (1490, 1620)), ('Harbour Flyover', 1, 'Akiba Dori', (1758, 769), 'Fuji Street', (1857, 1511)), ('Museum Flyover', 1, 'Akiba Dori', (835, 532), 'Central Avenue', (1102, 183)),
+          ('Central Tunnel', -1, 'Station Street', (874, 1414), 'Central Avenue', (1603, 1073)), ('Akiba Tunnel', -1, 'Akiba Dori', (1199, 294), 'Central Avenue', (201, 295))]
+def levels(roads, log=print):
+    out = []
+    for name, up, a, pa, b, pb in LEVELS:
+        A, B = (min((r for r in roads if n in getattr(r, 'names', {r.name}) and r.kind == 'main'), key=lambda r, p=p: project(r, np.array(p, float))[0]) for n, p in ((a, pa), (b, pb))); (sa, ca), (sb, cb) = (project(h, np.array(p, float))[1::2] for h, p in ((A, pa), (B, pb)))
+        na, nb = (left(at(h, s)[1]) * (1 if left(at(h, s)[1]) @ v > 0 else -1) for h, s, v in ((A, sa, cb - ca), (B, sb, ca - cb))); m = np.hypot(*(cb - ca)) * .4; t = np.linspace(0, 1, 260)[:, None]
+        r = Road('main', name, resample((1 - t) ** 3 * ca + 3 * (1 - t) ** 2 * t * (ca + na * m) + 3 * (1 - t) * t * t * (cb + nb * m) + t ** 3 * cb, 4)); r.level = up; r.origin = name; r.names = {name}; r.end = [End('T', A, sa), End('T', B, sb)]; tee(r, 0); tee(r, 1); out.append(r); log(name, round(length(r)), 'm')
+    return out
 def build(verbose=True, region=None, open_=None, ground=None, land=None):
     roads, rings = load(); log = print if verbose else (lambda *a: None)
     for n, x, z, rad in rings: a = np.arange(0, 2 * math.pi, 4 / rad); roads.append(Road('ring', n, np.stack([x + rad * np.cos(a), z + rad * np.sin(a)], 1), True))   # clockwise seen from above with z to the south: left-hand traffic
@@ -449,7 +459,7 @@ def build(verbose=True, region=None, open_=None, ground=None, land=None):
         if not done: log('NO DIAMOND', a, b)
     roads += ramps
     if region: st = shoot(roads, region); log(len(st), 'local streets', round(sum(map(length, st)) / 1000, 1), 'km'); roads += st
-    if open_: connect(roads, open_, ground, log, land)
+    if open_: connect(roads, open_, ground, log, land); roads += levels(roads, log)
     return roads
 
 if __name__ == '__main__':

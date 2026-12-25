@@ -3,3 +3,4 @@ build/
 # pictures by other people, for style only
 docs/reference/styles*.webp
 __pycache__/
+.env
