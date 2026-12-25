@@ -1,0 +1,40 @@
+# Builds the game on a real Windows machine with the file players double-click, and runs the tests. The machines have no graphics card: the picture is not checked.
+name: Windows build
+on:
+  push:
+    branches: [main]
+    paths: ['src/**', 'shaders/**', 'tests/**', 'assets/**', 'tools/hlsl.py', 'tools/windows/**', 'CMakeLists.txt', 'Build for Windows.cmd', '.github/workflows/windows.yml']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    name: ${{ matrix.pc }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - pc: PC without any tools
+            bare: '1'
+          - pc: PC with CMake, Ninja and Python
+            bare: ''
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build and test
+        shell: cmd
+        run: |
+          if "${{ matrix.bare }}"=="1" set "PATH=%SystemRoot%\System32;%SystemRoot%;%SystemRoot%\System32\WindowsPowerShell\v1.0"
+          call "Build for Windows.cmd" -Yes -Test
+      - name: Again, with nothing changed
+        shell: cmd
+        run: |
+          if "${{ matrix.bare }}"=="1" set "PATH=%SystemRoot%\System32;%SystemRoot%;%SystemRoot%\System32\WindowsPowerShell\v1.0"
+          call "Build for Windows.cmd" -Yes
