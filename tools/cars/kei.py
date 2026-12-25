@@ -61,7 +61,7 @@ def make(lod):
     if lod < 2: shell(c, K, .955, col=(.42, .40, .36))
     cabin(c, C, T, K)
     if hi: details(c)
-    door_mirror(c, (.812, 1.075, .800), (.082, .078, .070), (.690, .985, .800), C.eye, glass=(.84, .82))
+    door_mirror(c, (.812, 1.075, .800), (.082, .078, .070), (.690, .985, .800), C.eye, sharp=.80)
     lighter(c, (.0030, .007, .01)[lod], (.40, .65, .9)[lod])
     if lod < 2:
         for a, b, e in ((.10, .56, .05), (-.52, -.06, .05)): q, n = K.trace(FRONT, [(a + (b - a) * k, .985 + e * k) for k in np.linspace(0, 1, 6)], .013); c.tube(q, .0065, WIPER, n=5)

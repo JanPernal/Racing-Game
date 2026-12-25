@@ -55,14 +55,9 @@ def lining(car, K, y0, col=(.1, .1, .11)): # as shell() in kit.py, with far fewe
     f = lambda p: y0 - p[..., 1]; k.cut(f, np.ones(len(k.T), bool)); k.drop(~(k.inside(f) & (k.part == HEAD)))
     for _ in range(3): k.thin(.0015, .3, .14)
     car.inside = True; car.add(k.P, -k.N, k.T[:, ::-1], HEAD, col); car.inside = False
-def mirror(c, m, h, foot, eye, part, low=BLACK): # like door_mirror(), with a flat top, a tip that rises and a repeater along the edge
-    m, h, foot = A(*m), A(*h), A(*foot); w = unit(unit(eye - m) + unit(A(.10, -.05, -1))) # the housing opens the way the driver's glass looks, or its edge would cover the glass
-    def f(p): x = (p - m) / h; t = np.clip(x[..., 0] * .5 + .5, 0, 1); y = x[..., 1] / (1 - .42 * t * t) - .22 * t * t; k = (np.abs(x[..., 0]) ** 3 + np.abs(y) ** 2.7 + np.abs(x[..., 2]) ** 2.4) ** (1 / 2.7); return smax((k - 1) * h.min(), (p - m) @ w - h[2] * .36, .016)
-    if c.lod == 2: c.box(m, h * .8, part, mirror=True); return
-    K = Skin(f, m - h * 1.25, m + h * 1.25, (.013, .034)[c.lod], part); cut = lambda p: p[..., 1] - m[1] + h[1] * .30 - .10 * (p[..., 0] - m[0]); K.cut(cut, np.ones(len(K.T), bool)); K.part[K.inside(cut)] = low; K.thin(.0008, .06, .28); K.thin(.0008, .06, .28); c.add(K.P, K.N, K.T, K.part, mirror=True)
-    q, n = K.trace(FRONT, [(m[0] + h[0] * u, m[1] - h[1] * (.24 - .10 * u)) for u in (-.1, .3, .6, .82)], .001); c.tube(q, .0032, BLINK, n=5, mirror=True, up=n, flat=.6)
-    c.tube([foot, foot * .45 + (m - (0, h[1] * .8, 0)) * .55, m - (0, h[1] * .55, 0)], [.026, .017, .022], PLASTIC, flat=1.8, mirror=True, up=(0, 0, 1))
-    for sg in (1, -1): glass_mirror(c, (m + w * (h[2] * .36 + .004)) * (sg, 1, 1), eye, A(sg * .10, -.05, -1), h[:2] * (.84, .74), 1.4, .74, 0)
+def mirror(c, m, h, foot, eye, part, low=BLACK): # a door mirror whose tip rises, with a dark underside and a repeater along its front
+    q = door_mirror(c, m, h, foot, eye, part, low, .62, .16)[2:-1]
+    if c.lod < 2: c.tube([a + unit(a - A(*m)) * .0008 for a in q], .0032, BLINK, n=5, mirror=True, up=unit(q[len(q) // 2] - A(*m)), flat=.6)
 def make(lod):
     c = Car(lod); K = Skin(body, (-1.05, *box_[0][1:]), box_[1], (.050, .070, .095)[lod], fine=(.028, .06, .08)[lod]); hi = lod == 0; K.adapt((.0007, .003, .006)[lod], (.017, .04, .065)[lod], (.15, .30, .45)[lod], lambda p: (p[:, 1] > .2) & (np.minimum(np.hypot(p[:, 2] - WB[0], p[:, 1] - R), np.hypot(p[:, 2] + WB[1], p[:, 1] - R)) > .37))
     sx = lambda px: (609.25 - px) * .0039536; sy = lambda py: (401 - py) * .0039536; rx = lambda px: (px - 290.5) * .00377; ry = lambda py: (849 - py) * .00377; fx = lambda px: (px - 1506.5) * .0038; fy = lambda py: (393 - py) * .00405

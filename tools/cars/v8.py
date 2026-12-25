@@ -81,13 +81,7 @@ def spoke(c, X, st, cols): # stations: radius, angle, width, how far forward of 
     for i in range(len(Q) - 1):
         for j in range(5): c.flatfaces([Q[i, j], Q[i + 1, j], Q[i + 1, j + 1], Q[i, j + 1]], [(3, 2, 1, 0)], RIMC, cols[0 if j == 2 else 1])
 # ---- the car
-def mirror_(c): # door mirror in facets, with a folded underside
-    o = A(.940, 1.200, .56); foot = A(.80, 1.120, .60)
-    def f(p): x = p - o; d = box(x, 0, A(.112, .064, .085), .016); d = smax(d, x[..., 0] * .55 + x[..., 1] * .83 - .072, .012); d = smax(d, x[..., 0] * .45 - x[..., 1] * .89 - .068, .012); d = smax(d, x[..., 2] * .80 + x[..., 0] * .52 - .066, .015); return smax(d, x[..., 2] * .85 - x[..., 1] * .52 - .070, .015)
-    if c.lod == 2: c.box(o, (.10, .055, .07), CARBON, mirror=True); return
-    k = Skin(f, o - .14, o + .14, (.022, .034)[c.lod], CARBON); k.adapt(.0012, .012, .35) if c.lod == 0 else None; k.thin((.0008, .003)[c.lod], .2, .3); n0 = len(c.P); k.to(c); [l.append(v) for l, v in ((c.P, c.P[n0] * (-1, 1, 1)), (c.N, c.N[n0] * (-1, 1, 1)), (c.T, c.T[n0][:, ::-1] + len(k.P)), (c.M, c.M[n0]), (c.C, c.C[n0]), (c.U, c.U[n0]))]; c.n += len(k.P)
-    c.tube([foot, foot * .4 + (o - (0, .055, 0)) * .6, o - (0, .040, 0)], [.022, .018, .022], PLASTIC, flat=1.9, mirror=True, up=(0, 0, 1))
-    for sg in (1, -1): glass_mirror(c, (o - (0, 0, .090)) * (sg, 1, 1), C.eye, A(sg * .10, -.05, -1), A(.094, .050), 1.4, .55, 0)
+def mirror_(c): door_mirror(c, (.940, 1.200, .56), (.112, .062, .092), (.80, 1.120, .60), C.eye, CARBON, sharp=.46, rise=.25)
 def trim_(c): # what only this cabin has: hexagons, the covered starter, lights and visors under the roof
     c.inside = True; y = C.hipY - .05 + T.console; z = C.dashR - .012; hx = lambda r, k=1: [(r * k * math.cos(i * math.pi / 3), r * math.sin(i * math.pi / 3)) for i in range(6)]
     c.tube([(a, C.dashY - .095 + b, z) for a, b in ((-.150, 0), (-.122, .074), (.122, .074), (.150, 0), (.122, -.074), (-.122, -.074))], .0045, BRUSHED, T.metal, n=6, closed=True)

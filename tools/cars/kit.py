@@ -349,20 +349,20 @@ def ears(P): # triangles of a simple polygon, anticlockwise
     return T + [tuple(I)]
 def plate(car, y, s, back=True): # number plate: the picture comes from the sign atlas
     k = -1 if back else 1; h = A((-.165, y - .082, s + k * .004), (.165, y - .082, s + k * .004), (.165, y + .082, s + k * .004), (-.165, y + .082, s + k * .004)); car.add(h, [(0, 0, k)] * 4, [(0, 2, 1), (0, 3, 2)] if back else [(0, 1, 2), (0, 2, 3)], PLATE, (1, 1, 1), [(0, 1), (1, 1), (1, 0), (0, 0)] if back else [(1, 1), (0, 1), (0, 0), (1, 0)]); car.box((0, y, s - k * .004), (.176, .092, .006), PLASTIC)
-def glass_mirror(car, c, eye, look, h, R, sharp, deep, shrink=.9): # glass aimed from the driver's eye along `look`, slightly convex, with its case. R is known to mirrorG() in shaders/3_raster.metal
-    n = unit(unit(eye - c) + unit(look)); u = unit(np.cross(A(0, 1, 0), n)); v = np.cross(n, u); N = 32; a = np.arange(N) * 2 * math.pi / N; e = np.stack([np.sign(np.cos(a)) * np.abs(np.cos(a)) ** sharp * h[0], np.sign(np.sin(a)) * np.abs(np.sin(a)) ** sharp * h[1]], 1); q = np.vstack([[(0, 0)], e * .5, e]); P = c + q[:, :1] * u + q[:, 1:] * v - n * ((q ** 2).sum(1) / (2 * R))[:, None]; M = unit(n + (q[:, :1] * u + q[:, 1:] * v) / R)
+def lip(h, sharp, n): a = np.arange(n) * 2 * math.pi / n; e = np.stack([np.sign(np.cos(a)) * np.abs(np.cos(a)) ** sharp * h[0], np.sign(np.sin(a)) * np.abs(np.sin(a)) ** sharp * h[1]], 1); d = np.roll(e, -1, 0) - np.roll(e, 1, 0); return e, unit(np.stack([d[:, 1], -d[:, 0]], 1)) # a mirror's edge and which way is out
+def glass_mirror(car, c, eye, look, h, R, sharp, deep, shrink=.9, rim=.006): # glass aimed from the driver's eye along `look`, slightly convex, in a raised black frame `rim` wide, with its case. R is known to mirrorG() in shaders/3_raster.metal
+    n = unit(unit(eye - c) + unit(look)); u = unit(np.cross(A(0, 1, 0), n)); v = np.cross(n, u); N = 32; e, w = lip(h, sharp, N); q = np.vstack([[(0, 0)], e * .5, e]); P = c + q[:, :1] * u + q[:, 1:] * v - n * ((q ** 2).sum(1) / (2 * R))[:, None]; M = unit(n + (q[:, :1] * u + q[:, 1:] * v) / R)
     T = [(0, 1 + i, 1 + (i + 1) % N) for i in range(N)]
     for i in range(N): j = (i + 1) % N; T += [(1 + i, 1 + N + i, 1 + N + j), (1 + i, 1 + N + j, 1 + j)]
-    car.add(P, M, T, MIRROR, (1, 1, 1), q)
-    if deep: r0 = P[-N:] - n * .002; r1 = c + e[:, :1] * shrink * u + e[:, 1:] * shrink * v - n * deep; car.loft([r0, r0 * .3 + r1 * .7 - n * .002, r1], PLASTIC, caps=True)
-def door_mirror(car, c, h, foot, eye, part=PAINT, glass=(.86, .80), lean=0): # housing (centre, half sizes), stalk down to `foot` on the door, glass
-    c, h, foot = A(*c), A(*h), A(*foot)
-    def f(p): x = p - c; w = ball(p, c, h); w = smax(w, x[..., 2] * -1 - h[2] * .52, .018); return w
-    if car.lod < 2: car.solid(f, c - h * 1.2, c + h * 1.2, .017, part, mirror=True)
-    else: car.box(c, h * .8, part, mirror=True)
-    car.tube([foot, foot * .45 + (c - (0, h[1] * .8, 0)) * .55, c - (0, h[1] * .45, 0)], [.024, .017, .020], PLASTIC, flat=1.7, mirror=True, up=(0, 0, 1))
-    if car.lod < 2:
-        for sg in (1, -1): g = (c - (0, 0, h[2] * .52 + .004)) * (sg, 1, 1); glass_mirror(car, g, eye, A(sg * .10, -.05, -1), h[:2] * glass, 1.4, .74, 0); 
+    car.add(P, M, T, MIRROR, (1, 1, 1), q); w = w[:, :1] * u + w[:, 1:] * v; E = c + e[:, :1] * u + e[:, 1:] * v; car.loft([P[-N:] - n * .001] + [E + w * rim * a + n * b for a, b in ((-.05, .0022), (.30, .0036), (.75, .0030), (1, .0002), (1, -.010))], PLASTIC, caps=False)
+    if deep: r0 = E - n * .010 + w * rim; r1 = c + e[:, :1] * shrink * u + e[:, 1:] * shrink * v - n * deep; car.loft([r0, r0 * .3 + r1 * .7 - n * .002, r1], PLASTIC, caps=True)
+def door_mirror(car, c, h, foot, eye, part=PAINT, low=None, sharp=.70, rise=0): # housing (centre, half sizes) that grows out of the frame of its glass, so the edge can never cover the glass; stalk down to `foot` on the door. low: the part of its underside, rise: how far its tip climbs
+    c, h, foot = A(*c), A(*h), A(*foot); g = c - (0, 0, h[2] * .5); n = unit(unit(eye - g) + unit(A(.10, -.05, -1))); u = unit(np.cross(A(0, 1, 0), n)); v = np.cross(n, u); u, v = (u, v) if u[0] > 0 else (-u, v); m = (32, 20, 12)[car.lod]; e, w = lip(h[:2] * .86, sharp, m); R = []; back = unit(A(-.18, 0, 1)) # forward and a little inwards, as the air goes
+    for d, k, q in ((.0, .0062, 1), (.03, .0105, 1), (.16, .0125, 1), (.42, .0110, 1), (.72, .005, .97), (1.0, 0, .87), (1.25, 0, .68), (1.42, 0, .42), (1.50, 0, .004)): t = ss(0, .6, d); f = e * q + w * k; f[:, 1] += t * rise * ss(-.2, 1, f[:, 0] / h[0]) ** 2 * h[1]; R.append(g + f[:, :1] * u + f[:, 1:] * v + d * h[2] * (back * t - n * (1 - t)))
+    R = np.array(R)[:: (1, 1, 2)[car.lod]]; dark = (e[:, 1] + np.roll(e, -1, 0)[:, 1]) / 2 < -h[1] * .30; car.loft(R, part if low is None else np.repeat(np.tile(np.where(dark, low, part), len(R) - 1), 2), caps=False, mirror=True)
+    o = g + back * h[2] * .62; car.tube([foot, foot * .45 + (o - v * h[1] * .72) * .55, o - v * h[1] * .60], [.024, .017, .021], PLASTIC, flat=1.7, mirror=True, up=(0, 0, 1))
+    if car.lod < 2: [glass_mirror(car, g * (sg, 1, 1), eye, A(sg * .10, -.05, -1), h[:2] * .86, 1.4, sharp, 0, rim=.0070) for sg in (1, -1)]
+    return R[:, (np.nonzero(dark)[0][-1] + 1) % m] # the edge of the dark part on the outside
 def wheel(lod, R, r, w=.245, spokes=5, twin=True, style=None, dark=.0, disc=.18, cap=None, face=.012, width=(.030, .020), split=.13, dish=.02, col=(.62, .62, .64), bolts=5): # outer face at +x. R tyre, r rim radius; split: angle between the two arms of a twin spoke
     c = Car(lod); h = w / 2; n = 56; k = R - r; T = c.lathe
     T([(-h + .012, r), (-h - .004, r + k * .30), (-h + .002, r + k * .62), (-h + .022, R - .012), (-h + .05, R - .002), (0, R), (h - .05, R - .002), (h - .022, R - .012), (h - .002, r + k * .62), (h + .004, r + k * .30), (h - .012, r)], n, TYRE)

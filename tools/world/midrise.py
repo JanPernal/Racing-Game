@@ -120,12 +120,13 @@ class B:
         for i in range(nb + 1): c = min(max(a0 + i * w, a0 + .06), a1 - .06); f.box(c - .06, c + .06, 0, top, 0, .09, 'METAL', (.30, .30, .31), 0, 'bud')
         f.box(a0, a1, 0, .17, 0, .12, 'CONCRETE', (.34, .33, .32)); r = s.rnd(a0, 5); c = a0 + w * (r.randrange(nb) + .5); f.box(c - .72, c + .72, .172, .19, .0, .7, 'RUBBER'); f.box(c - .03, c - .005, .9, 1.35, .02, .06, 'GALV'); f.box(c + .05, c + .075, .9, 1.35, .02, .06, 'GALV')
         if step: f.box(c - .8, c + .8, 0, .16, .12, .72, 'CONCRETE', (.52, .52, .50))
+    def jamb(s, f, a0, a1, H, skin, t=.16): s.wall(f, 0, H, skin, a0, a0 + t); s.wall(f, 0, H, skin, a1 - t, a1); return a0 + t, a1 - t # the sides of an opening are walls with a thickness, also where the house ends or the next opening begins
     def hole(s, f, a0, a1, h, H, skin, dep, inner, floor=.10, lod2=(.05, .05, .05)): # an opening a0..a1 of height h, dep deep; the caller fills its back
         s.wall(f, h, H, skin, a0, a1)
         if s.lod == 2: f.quad(a0, a1, 0, h, 0, 'METAL', lod2); return
         f.cheek(a0, 0, h, -dep, 0, *inner, right=True); f.cheek(a1, 0, h, -dep, 0, *inner, right=False); f.flat(a0, a1, -dep, 0, h, 'METAL', (.45, .45, .44), up=False); f.flat(a0, a1, -dep, 0, floor, 'SIDEWALK' if dep < 2.5 else 'CONCRETE', (.45, .44, .42)); f.quad(a0, a1, 0, floor, 0, 'CONCRETE', (.5, .5, .48))
     def g_ent(s, f, a0, a1, H, skin, h=2.7, dep=1.5, warm=True, sign=None, plate=True, k=0, inner=None, step=0, canopy=None, post=True): # lit entrance hall behind glass doors
-        inner = inner or ('SIDING', (.52, .50, .46), 5); inner = (inner[0], inner[1], inner[2]); s.hole(f, a0, a1, h, H, skin, dep, inner, lod2=(.10, .09, .07)); n = max(1, round((a1 - a0) / 2.4)); w = a1 - a0; c = (a0 + a1) / 2; L = WARM if warm else COOL
+        a0, a1 = s.jamb(f, a0, a1, H, skin); inner = inner or ('SIDING', (.52, .50, .46), 5); inner = (inner[0], inner[1], inner[2]); s.hole(f, a0, a1, h, H, skin, dep, inner, lod2=(.10, .09, .07)); n = max(1, round((a1 - a0) / 2.4)); w = a1 - a0; c = (a0 + a1) / 2; L = WARM if warm else COOL
         if s.lod < 2:
             sd = lobby(n, warm, k); f.quad(a0, a1, .1, h, -dep, 'OFFICE', skin[2], sd, [(0, 4.4), (3 * n, 4.4), (3 * n, 7.9), (0, 7.9)]); f.box(c - w * .3, c + w * .3, h - .05, h - .005, -dep * .62, -dep * .38, 'EMISSIVE', L, 34, 'u'); s.light(f, c, h - .3, .5, L, 7, 9)
             if canopy: s.canopy(f, a0 - .3, a1 + .3, h + .12, 1.3, .14, canopy)
@@ -155,7 +156,7 @@ class B:
         f.box(a0, a1, y, y + .09, -.1, -.05, 'METAL', (.35, .35, .35)); f.box((a0 + a1) / 2 - .12, (a0 + a1) / 2 + .12, y + .3, y + .36, -.1, -.06, 'GALV')
         if sign is not None: s.hsign(f, a0 + .3, a1 - .3, h + .4, min(H - .05, h + .4 + (a1 - a0 - .6) / 4.6), .1, sign, 14)
     def g_vend(s, f, a0, a1, H, skin, n=None, h=2.45): # niche with drink machines
-        n = n or max(1, int((a1 - a0) / 1.1)); s.hole(f, a0, a1, h, H, skin, .85, ('CONCRETE', (.45, .45, .44), 0), .06, (.3, .33, .36)); w = 1.0; g = (a1 - a0 - n * w) / (n + 1)
+        a0, a1 = s.jamb(f, a0, a1, H, skin); n = n or max(1, int((a1 - a0) / 1.1)); s.hole(f, a0, a1, h, H, skin, .85, ('CONCRETE', (.45, .45, .44), 0), .06, (.3, .33, .36)); w = 1.0; g = (a1 - a0 - n * w) / (n + 1)
         if s.lod == 2: return
         f.quad(a0, a1, 0, h, -.85, 'CONCRETE', (.4, .4, .4))
         for i in range(n):
@@ -163,7 +164,7 @@ class B:
         s.light(f, (a0 + a1) / 2, 1.5, .7, (.8, .92, 1), 6, 8)
         if s.lod == 0: f.box(a1 - .3, a1 - .02, .06, .8, -.08, .16, 'METAL', (.25, .35, .55)); f.box(a0, a1, h - .1, h - .06, -.3, -.2, 'EMISSIVE', COOL, 40)
     def g_steps(s, f, a0, a1, H, skin, h=2.6, tone=WARM, sign=None): # narrow stair up to the bars above
-        dep = 2.4; s.hole(f, a0, a1, h, H, skin, dep, ('SIDING', (.42, .38, .36), 5), .05, (.12, .09, .07))
+        a0, a1 = s.jamb(f, a0, a1, H, skin); dep = 2.4; s.hole(f, a0, a1, h, H, skin, dep, ('SIDING', (.42, .38, .36), 5), .05, (.12, .09, .07))
         if s.lod == 2: return
         for i in range(8): y = .05 + i * .19; f.quad(a0, a1, y, y + .19, -.3 - i * .27, 'CONCRETE', (.42, .41, .40)); f.flat(a0, a1, -.3 - i * .27 - .27, -.3 - i * .27, y + .19, 'CONCRETE', (.55, .54, .52))
         f.quad(a0, a1, 1.5, h, -dep, 'METAL', (.10, .08, .08)); f.box((a0 + a1) / 2 - .3, (a0 + a1) / 2 + .3, h - .06, h - .01, -.9, -.75, 'EMISSIVE', tone, 60, 'u'); s.light(f, (a0 + a1) / 2, h - .3, .35, tone, 6, 8)
@@ -185,7 +186,7 @@ class B:
         for i in range(2): a = c - 1.25 - i * .5; f.box(a - .19, a + .19, 0, .3, .42, .75, 'METAL', r.choice([(.70, .55, .08), (.55, .08, .06), (.1, .2, .45)]))
         s.fan(f, a0 + .5, 2.62 + .35)
     def g_gar(s, f, a0, a1, H, skin, h=2.5, dep=5.5, sign=True, col=(.42, .42, .41)): # way in for cars
-        s.hole(f, a0, a1, h, H, skin, dep, ('CONCRETE', col, 0), .03, (.03, .03, .03))
+        a0, a1 = s.jamb(f, a0, a1, H, skin); s.hole(f, a0, a1, h, H, skin, dep, ('CONCRETE', col, 0), .03, (.03, .03, .03))
         if s.lod == 2: return
         f.quad(a0, a1, 0, h, -dep, 'CONCRETE', (.3, .3, .3)); f.box(a0, a1, h - .22, h + .02, 0, .08, 'METAL', (.80, .62, .04)); [f.box((a0 + a1) / 2 - .6, (a0 + a1) / 2 + .6, h - .06, h - .02, -q - .1, -q, 'EMISSIVE', COOL, 40, 'u') for q in (1.2, 3.6)]; s.light(f, (a0 + a1) / 2, h - .4, -.6, COOL, 5, 9)
         if s.lod == 0:
@@ -398,7 +399,7 @@ class B:
     def openstair(s, f, a0, a1, y0, fh, nf, skin, dep=2.4, lamp=WARM, inner=(.46, .46, .45), top=0): # stairwell open to the street, one landing with a parapet per floor
         y1 = y0 + nf * fh
         if s.lod == 2 and nf > 8: s.fac(f, AP(12, skin[2]), y0, y1, nf, 2, a0, a1); return
-        f.quad(a0, a1, y0, y1, -dep, 'CONCRETE', inner); f.cheek(a0 + .15, y0, y1, -dep, 0, 'CONCRETE', inner, right=True); f.cheek(a1, y0, y1, -dep, 0, 'CONCRETE', inner, right=False); s.wall(f, y0, y1, skin, a0, a0 + .15); a0 += .15
+        f.quad(a0, a1, y0, y1, -dep, 'CONCRETE', inner); f.cheek(a0 + .15, y0, y1, -dep, 0, 'CONCRETE', inner, right=True); f.cheek(a1 - .15, y0, y1, -dep, 0, 'CONCRETE', inner, right=False); s.wall(f, y0, y1, skin, a0, a0 + .15); s.wall(f, y0, y1, skin, a1 - .15, a1); a0 += .15; a1 -= .15
         for i in range(nf):
             y = y0 + i * fh
             if s.lod == 2: f.quad(a0, a1, y - .2, y + 1.05, 0, *(skin[0], skin[2], skin[1])) if skin[0] not in ('OFFICE', 'APARTMENT') else f.quad(a0, a1, y - .2, y + 1.05, 0, 'CONCRETE', skin[2]); continue

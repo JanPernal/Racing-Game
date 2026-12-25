@@ -10,7 +10,7 @@ struct Gap { float s, half; int side; };  // opening in the kerb and barriers fo
 enum RoadKind : uint8_t { AUTOBAHN, HIGHWAY, MAIN, SMALL, RAMP, RING, RAIL, RIVER };
 struct RoadEnd { enum Type : int { NONE, TEE, BUTT, MERGE, LEAD, DEAD, STOP, OPEN }; int type = NONE, host = -1; float s = 0; bool wedge = false; float out[17] = {}, top[17] = {}; }; // wedge: where the other road's edge runs at an angle or in a curve, the gap up to it is paved: how far past the end it reaches at 17 points from left to right, and its height there. What the first and last sample join: at length s of track `host`
 struct Track {
-  std::vector<TrackSample> a; float length = 0; bool closed = true; RoadKind kind = MAIN; std::string name; std::vector<Gap> gaps; bool oneway = false, dirt = false; int twin = -1; RoadEnd end[2]; // twin: the other carriageway; one-way roads run in the direction of their samples; dirt: an unpaved path, two wheel tracks in the grass
+  std::vector<TrackSample> a; float length = 0; bool closed = true; RoadKind kind = MAIN; std::string name; std::vector<Gap> gaps; bool oneway = false, dirt = false, quiet = false; int bowl = 0, twin = -1; RoadEnd end[2]; // quiet: made for driving, without traffic or houses; bowl: the speedway, banked and walled, 1 or -1 where its outside lies to the right or left; twin: the other carriageway; one-way roads run in the direction of their samples; dirt: an unpaved path, two wheel tracks in the grass
   static constexpr float CURB = 0.14f;
   void build(const std::vector<f3>& cp, bool loop, float halfWidth, int smooth);
   bool fast() const { return kind == AUTOBAHN || kind == HIGHWAY; } bool street() const { return kind == MAIN || kind == SMALL || kind == RING; } bool drivable() const { return kind < RAIL; }
@@ -20,13 +20,14 @@ struct Track {
   struct Hit { int i = 0; float s = 0, d = 0; f3 p, t, r; float hw = 0; bool elevated = false, tunnel = false; float walk = 0; };  // d: signed lateral, + = right
   Hit nearest(float x, float z, int hint = -1, int window = 14) const;
   Hit sample(float s) const;
-  float railOffset(const TrackSample& q) const { return q.tunnel ? .75f : q.elevated ? 0.f : fast() ? .55f : .75f; } // from the road edge to the face of the barrier
+  float railOffset(const TrackSample& q) const { return bowl ? .4f : q.tunnel ? .75f : q.elevated ? 0.f : fast() ? .55f : .75f; } // from the road edge to the face of the barrier
   float railAt(int i) const { float o = 0; for (int k = -7; k <= 7; k++) o += railOffset(at(i + k)); return o / 15; } // eased, so the barrier line never has a step
-  float railHeight(const TrackSample& q) const { return q.tunnel ? 6.f : q.elevated ? 1.75f : .9f; }
+  float railHeight(const TrackSample& q) const { return bowl ? 1.3f : q.tunnel ? 6.f : q.elevated ? 1.75f : .9f; }
   bool nearGap(float s, float margin, int side = 0) const;
   float shoulder() const { return fast() ? 1.5f : kind == RAMP ? 1.4f : 1.2f; } float side(const TrackSample& q) const { return std::max(shoulder(), q.walk); } // width of what lies beside the asphalt
-  float reach(float walk) const { return walk > 0 ? std::max(walk, .3f) + 3.2f : shoulder() + 2.2f; } // how far from the asphalt the ground belongs to the road
+  static constexpr float APRON = 7; float reach(float walk) const { return bowl ? APRON : walk > 0 ? std::max(walk, .3f) + 3.2f : shoulder() + 2.2f; } // how far from the asphalt the ground belongs to the road
   float beside(float e, float walk, float kerb = 1, float* slope = nullptr) const { // height of that ground against the asphalt, e metres from its edge. World::road() draws the same line: change both
+    if (bowl) { if (slope) *slope = 0; return lerpf(-.02f, -.12f, clampf(e - APRON + 1, 0, 1)); } // the level apron inside the speedway
     const float w = std::max(walk, .3f), K = CURB * kerb * smooth01(.3f, 1.f, walk), g = kind == SMALL ? .3f : .5f, sh = shoulder(); const float x[4] = {walk > 0 ? .2f : g, walk > 0 ? w : g + .01f, walk > 0 ? w + 1.6f : sh + .6f, reach(walk)}, y[4] = {walk > 0 ? K : -.01f, walk > 0 ? K : -.01f, walk > 0 ? -.25f : -.26f, -.85f};
     if (slope) *slope = 0; if (e < x[0]) return y[0] * smooth01(0, x[0], e); for (int i = 0; i < 3; i++) if (e < x[i + 1]) { const float m = (y[i + 1] - y[i]) / std::max(x[i + 1] - x[i], .01f); if (slope) *slope = i ? m : 0; return y[i] + m * (e - x[i]); } return y[3]; }
   float kerb(float s, int side) const { float k = 1; for (auto& g : gaps) { if (g.side && side != g.side) continue; float d = fabsf(s - g.s); if (closed) d = std::min(d, length - d); k = std::min(k, smooth01(0, 1.5f, d - g.half)); } return k; } // 0 where it is lowered for a junction
@@ -42,8 +43,8 @@ struct Terrain {
   float roadEdge(float x, float z) const;           // metres to the edge of the nearest road above ground, up to about 80; quick lookup for placing things
   float& v(int x, int z) { return h[size_t(z) * W + size_t(x)]; } float v(int x, int z) const { return h[size_t(z) * W + size_t(x)]; }
 };
-struct Paved { f2 c, ax, h; float y; f3 g{0, 0, 0}; bool deck = false, pit = false; float at(f2 l) const { return y + g.x * l.x + g.y * l.y + g.z * l.x * l.y; } }; // hard ground beside the roads: centre, direction of its x axis, half sizes, height, and how that changes along x, z and both. deck: a floor of a garage, with others over or under it; pit: its lowest one below the ground, the land does not count above it
-inline bool onPad(float x, float z) { return (x > -2560 && x < -1640 && z > 480 && z < 1540) || (x > -2060 && x < -1580 && z > 2580 && z < 3080); } // the airport and the container port, as PADS in tools/world/height.py
+struct Paved { f2 c, ax, h; float y; f3 g{0, 0, 0}; bool deck = false, pit = false; float r = 0; float at(f2 l) const { return y + g.x * l.x + g.y * l.y + g.z * l.x * l.y; }
+  bool holds(float x, float z, f2& l) const { const f2 d = V2(x, z) - c; const float far = r > 0 ? r + h.y : h.x + h.y; if (fabsf(d.x) > far || fabsf(d.y) > far) return false; l = V2(simd_dot(d, ax), simd_dot(d, V2(-ax.y, ax.x))); if (r > 0) l = V2(atan2f(l.y, l.x), simd_length(d) - r); return fabsf(l.x) <= h.x + (r > 0 ? .01f / r : .01f) && fabsf(l.y) <= h.y + .01f; } }; /* a centimetre over, so that no wheel finds the seam between two pieces */ // r: a piece of a ring of that middle radius, ax towards its middle; x is then the angle from there and y the way outwards. Else // hard ground beside the roads: centre, direction of its x axis, half sizes, height, and how that changes along x, z and both. deck: a floor of a garage, with others over or under it; pit: its lowest one below the ground, the land does not count above it
 struct Net {
   std::vector<Paved> paved;
   std::vector<Track> r; Terrain ter; std::vector<f3> crossings; // crossings: where a railway meets a road on the level

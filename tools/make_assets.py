@@ -1,7 +1,7 @@
 # Builds every instanced model of the open world and writes assets/models.nsm.
 # Run:  Blender -b --factory-startup --python tools/make_assets.py [-- --preview out.png]
 # Axes are the engine's: x right, y up, +z the front of the object. Units are metres.
-import bpy, bmesh, math, random, struct, sys, os
+import bpy, bmesh, math, random, struct, sys, os; import numpy as np
 from mathutils import Vector, Matrix
 R = random.Random(7)
 # must match enum Mat in src/shared.h
@@ -45,7 +45,7 @@ def emit(name, m, bevel=0, seg=2, decimate=None, leaf=False, angle=35):
             if f[3]: uv.data[li].uv = f[3][j]
             else:
                 q = me.vertices[me.loops[li].vertex_index].co; uv.data[li].uv = (q.x, q.z) if abs(n.y) > .7 else (q.x * (1 if n.z > 0 else -1), q.y) if abs(n.z) > abs(n.x) else (-q.z * (1 if n.x > 0 else -1), q.y)
-    ob = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(ob); bpy.context.view_layer.objects.active = ob
+    ob = bpy.data.objects.new(name, me); ob['leaf'] = leaf; bpy.context.collection.objects.link(ob); bpy.context.view_layer.objects.active = ob
     if not leaf:
         bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=.0004); bm.to_mesh(me); bm.free()
     if bevel: b = ob.modifiers.new('b', 'BEVEL'); b.width = bevel; b.segments = seg; b.limit_method = 'ANGLE'; b.angle_limit = math.radians(angle); b.use_clamp_overlap = True; b.harden_normals = True
@@ -483,7 +483,36 @@ def bus():
         slab(m, 5.30, 1.40, 5.16, 2.52, 1.08, 1.05); m.box((0, 2.74, 5.155), (.85, .13, .02), 'EMISSIVE', (1, .52, .10), 70); m.poly([(-.9, 1.5, -5.302), (-.9, 2.4, -5.275), (.9, 2.4, -5.275), (.9, 1.5, -5.302)], 'GLASS'); m.box((0, 3.10, -1.5), (.8, .10, 1.4), 'VPAINT', (1, 1, 1)); [m.box((s * 1.17, .95, 0), (.012, .10, 5.1), 'EMISSIVE' if 0 else 'METAL', (.10, .42, .20)) for s in (-1, 1)]
     return vehicle(prof, 1.165, gl, .04, 1.3, (3.05, -2.55), .47, [('head', .88, .82, 5.35, .17, .09, .05), ('amber', .88, .64, 5.34, .15, .04, .05), ('black', 0, .50, 5.33, 1.1, .08, .04), ('plate', 0, .72, 5.385, .165, .083, .01)], [('tail', 1.02, 1.1, -5.29, .07, .28, .03), ('plate', 0, .8, -5.31, .165, .083, .01), ('black', 0, .48, -5.29, 1.1, .09, .04)], ex, .38)
 
+FRONT = [MAT[k] for k in 'OFFICE APARTMENT SHOP CURTAIN HOUSEWIN GLASS EMISSIVE SIGN SCREEN LAMP SHOJI'.split()] # what lies on a wall, not under it
+def apart(vs, idx, step, near=.003):
+    """Faces are drawn from both sides, so two that lie in one plane would flicker through each other. Moves them out of it: the two faces of a wall without thickness each to its own side, and what lies on a wall in front of it."""
+    X = np.array([v[:6] for v in vs], float).reshape(-1, 6); T = np.array(idx).reshape(-1, 3); P = X[T, :3]; g = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]); area = np.linalg.norm(g, axis=1) / 2; ok = area > .002; T, P, g, area = T[ok], P[ok], g[ok], area[ok]
+    if not len(T): return 0
+    n = g / (2 * area[:, None]); big = np.abs(n).argmax(1); face = np.sign(n[np.arange(len(n)), big]); c = n * face[:, None]; d = (c * P.mean(1)).sum(1); look = [(vs[t[0]][8], *(round(q, 3) for q in vs[t[0]][9:12])) for t in T]; push = {}
+    order = np.lexsort((d, *np.round(c / .004).T)); cut = np.nonzero((np.abs(np.diff(np.round(c[order] / .004), axis=0)).max(1) > 0) | (np.diff(d[order]) > near))[0] + 1; B = np.array([(a, b, 1 - a - b) for a, b in ((1/3, 1/3), (.1, .1), (.8, .1), (.1, .8), (.45, .45), (.45, .1), (.1, .45), (.25, .25), (.5, .25), (.25, .5))])
+    for G in np.split(order, cut):
+        if len(G) < 2: continue
+        m = c[G[0]]; u = np.cross(m, (0, 1, 0) if abs(m[1]) < .8 else (1, 0, 0)); u /= np.linalg.norm(u); q = np.stack([P[G] @ u, P[G] @ np.cross(m, u)], -1); lo, hi = q.min(1), q.max(1); rep = list(range(len(G))); at = {}
+        def root(i):
+            while rep[i] != i: rep[i] = rep[rep[i]]; i = rep[i]
+            return i
+        for i, t in enumerate(G): # triangles that share a corner and look the same are one piece
+            for v in T[t]: k = (*np.round(X[v, :3], 3), face[t], look[t]); j = at.setdefault(k, i); rep[root(i)] = root(j)
+        w = [np.nonzero(((lo < hi[i] - .01) & (hi > lo[i] + .01)).all(1))[0] for i in range(len(G))]; I = np.repeat(np.arange(len(G)), [len(k) for k in w]); J = np.concatenate(w); far = np.array([root(i) for i in range(len(G))]); k = far[I] != far[J]; I, J = I[k], J[k]
+        if not len(I): continue
+        S = np.einsum('kb,ibx->ikx', B, q)[I]; Q = q[J]; e = lambda a, b: (Q[:, b, 0] - Q[:, a, 0])[:, None] * (S[..., 1] - Q[:, a, 1][:, None]) - (Q[:, b, 1] - Q[:, a, 1])[:, None] * (S[..., 0] - Q[:, a, 0][:, None]); E = np.stack([e(0, 1), e(1, 2), e(2, 0)]); hit = ((E > 1e-5).all(0) | (E < -1e-5).all(0)).any(1)
+        size = {}; [size.__setitem__(far[i], size.get(far[i], 0) + area[t]) for i, t in enumerate(G)]; over = {}; base = set()
+        for i, j in {(far[a], far[b]) for a, b in zip(I[hit], J[hit])}:
+            if face[G[i]] != face[G[j]]: base |= {i, j}
+            else: over.setdefault(i, set()).add(j); over.setdefault(j, set()).add(i)
+        off = {}
+        for i in sorted(base | set(over), key=lambda i: (look[G[i]][0] & 255 in FRONT, -size[i], i)): off[i] = min(5, max([int(i in base)] + [off[j] + 1 for j in over.get(i, ()) if j in off]))
+        for i, t in enumerate(G):
+            if off.get(far[i]): [push.setdefault(v, {}).__setitem__((*np.round(n[t], 2),), n[t] * off[far[i]] * step) for v in T[t]]
+    for v, ways in push.items(): X[v, :3] += sum(ways.values()); vs[v] = (*X[v, :3].tolist(), *vs[v][3:])
+    return len(push)
 def write(path):
+    print('moved out of a shared plane:', sum(apart(o[1], o[2], (.005, .012, .030)[int(o[0][-1])]) for o in OUT if not o[3].get('leaf')), 'corners')
     with open(path, 'wb') as o:
         o.write(b'NSM1' + struct.pack('<I', len(OUT)))
         for name, vs, idx, _ in OUT:

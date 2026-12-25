@@ -38,8 +38,6 @@ def regions():                                    # region number on the 16 m gr
         if not gap.any(): break
         for ax, d in ((0, 1), (1, 1), (0, -1), (1, -1)): q_ = np.roll(b, d, ax); k = gap & ~np.roll(gap, d, ax) & (q_ != SEA) & (q_ != ALPS); b[k] = q_[k]; gap &= ~k
     b[land & ((Z > 3200 + 110 * q[0]) | (Z < -3170 + 60 * q[1]))] = ALPS; return X, Z, b, lk
-# ground made in the sea: x0, z0, x1, z1, height; the airport and the container port (src/places.cpp builds on them)
-PADS = [(-2560, 480, -1640, 1540, 4.2), (-2060, 2580, -1580, 3080, 4.2)]
 def land():                                       # the land before any road: heights on the 4 m grid
     X, Z, b, lk = regions(); rng = np.random.default_rng(11); T = np.array([18., 18, 17, 6, 88, 84, 76, 330, -14]); A = np.array([.4, 1.6, 3.5, 1.5, 24, 24, 26, 95, 1.])
     t = T[b]; amp = A[b]; west = (b == NATURE) & (X < 0) & (Z > -1700); t[west] = 24; amp[west] = 9; south = (b == ALPS) & (Z > 2600); t[south] = 210; amp[south] = 40; se = (b == HILLS) & (Z > 0); t[se] = 105; amp[se] = 30
@@ -52,7 +50,6 @@ def land():                                       # the land before any road: he
     h = s - 2.5 * (1 - calm) + hills * calm * near(np.clip((d - 60) / 300, 0, 1)) + amp * near(np.clip(d / 260, 0, 1)) * ((.62 * n1 + .34 * n2 + .13 * n3) * (1 - wild) + (.75 * rid + .4 * rid2 + .16 * n3) * wild); h = np.where(b == SEA, SEA_Y - .4 - np.minimum(away(b != SEA, 60) * 16 * .06, 15), np.maximum(h, 1.2)); h = blur(h, 1.1)
     ld = away(~lk, 30) * 16; lo = away(lk, 30) * 16; shore = LAKE_Y + 1.4 + lo * .035; k = near(np.clip(1 - lo / 330, 0, 1)); h = h * (1 - k) + np.minimum(h, shore + lo * .1) * k; k = near(np.clip(1 - lo / 90, 0, 1)); h = h * (1 - k) + shore * k; h = np.where(lk, LAKE_Y + .8 - np.minimum(ld * .09, 8), h); h = blur(h, .7)
     a = -HALF + np.arange(N) * 4.; XX, ZZ = np.meshgrid(a, a); H = cubic(h); rough = bilinear(amp, XX, ZZ, 16.); H += rough * near(np.clip(bilinear(d, XX, ZZ, 16.) / 200, 0, 1)) * (.05 * noise(N, 4, 62, rng) + .025 * noise(N, 4, 27, rng)) * np.where(bilinear(lo, XX, ZZ, 16.) < 30, 0, 1)
-    for x0, z0, x1, z1, y in PADS: H[(XX >= x0) & (XX <= x1) & (ZZ >= z0) & (ZZ <= z1)] = y; b[(X >= x0) & (X <= x1) & (Z >= z0) & (Z <= z1)] = MODERN
     return H.astype(np.float32), b, amp
 def cubic(h):                                     # 16 m grid to 4 m, B-spline, so slopes have no facets
     n = h.shape[0]; t = np.arange(N) / 4.; i = np.minimum(t.astype(int), n - 2); f = t - i; g = np.pad(h, 1, 'edge'); w = [(1 - f) ** 3 / 6, (3 * f ** 3 - 6 * f ** 2 + 4) / 6, (-3 * f ** 3 + 3 * f ** 2 + 3 * f + 1) / 6, f ** 3 / 6]; g = np.pad(g, ((0, 1), (0, 1)), 'edge')

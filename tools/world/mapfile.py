@@ -1,7 +1,7 @@
 # Last step of the map compiler: cuts the roads into the land, decides on bridges and tunnels and writes assets/map/map.bin (read by src/world.cpp).
 import numpy as np, struct, sys, os, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import height, biome
+import height, biome, courses
 from height import *
 from net import tang, left
 BRIDGE = np.array([6., 6, 7, 9, 4.5, 6, 5, 99]); TUNNEL = np.array([11., 11, 15, 16, 16, 99, 10, 99])
@@ -85,7 +85,7 @@ def expand(F, log=print):                         # two carriageways for motorwa
             o_, w = LANE[f['kind']]; n = left(tang(f['p'][:, [0, 2]], f['loop'])); of[id(r)] = (len(T_), len(T_) + 1)
             for sg in (1, -1):
                 q = f['p'].copy(); q[:, [0, 2]] += n * o_ * sg; z = slice(None, None, sg); T_.append(dict(f, p=q[z], bridge=f['bridge'][z], tunnel=f['tunnel'][z], zone=f['zone'][z], hw=w, oneway=1, gaps=[], twin=len(T_) + (1 if sg > 0 else -1)))
-        else: of[id(r)] = (len(T_),) * 2; T_.append(dict(f, hw=2.5 if f['name'].endswith(' Path') else HWK[KI[f['kind']]], oneway=int(f['kind'] in ('ramp', 'ring')), gaps=[], twin=-1))
+        else: of[id(r)] = (len(T_),) * 2; T_.append(dict(f, hw=2.5 if f['name'].endswith(' Path') else courses.WIDE if f['name'].endswith(' Speedway') else HWK[KI[f['kind']]], oneway=int(f['kind'] in ('ramp', 'ring')), gaps=[], twin=-1))
     for t in T_: q = np.vstack([t['p'], t['p'][:1]]) if t['loop'] else t['p']; t['cum'] = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(q[:, [0, 2]], axis=0).T))]); t['ends'] = [(0, -1, 0.)] * 2
     def place(t, x): d = np.hypot(*(t['p'][:, [0, 2]] - x).T); return float(t['cum'][int(d.argmin())])
     CODE = {'T': 1, 'butt': 2, 'merge': 3, 'lead': 4, 'dead': 5, 'stop': 6, 'open': 7}
@@ -123,10 +123,8 @@ def picture(path, H, T_, box=None, b16=None):
 
 if __name__ == '__main__':                        # python3 tools/world/mapfile.py [picture.png] -> assets/map/map.bin, about a minute
     import net, pickle; sys.setrecursionlimit(100000); quiet = lambda *a: None
-    H, b, _ = height.land(); R = net.build(region=biome.region, open_=biome.open_, land=biome.land, wild=lambda x, z: int(biome.ids(x, z)) in (biome.NATURE, biome.TRAD, biome.HILLS), ground=lambda q, H=H: bilinear(H, q[:, 0], q[:, 1], 4.)) + height.rivers()
-    for _ in range(2): o = height.solve(R, H, b, quiet, True); H = height.lean(H, o, R)
-    H = height.ridges(H, o, R); o = height.solve(R, H, b); br, tu = structures(R, o); F = fine(R, o, br, tu); h, edge = sculpt(H, F); h = height.peaks(h, b, F); g_ = -HALF + np.arange(N) * 4.; XX, ZZ = np.meshgrid(g_, g_)
-    for x0, z0, x1, z1, y in height.PADS: h[(XX >= x0) & (XX <= x1) & (ZZ >= z0) & (ZZ <= z1)] = y - .2
-    T = expand(F)
+    H, b, _ = height.land(); R = courses.lay(net.build(region=biome.region, open_=biome.open_, land=biome.land, wild=lambda x, z: int(biome.ids(x, z)) in (biome.NATURE, biome.TRAD, biome.HILLS), ground=lambda q, H=H: bilinear(H, q[:, 0], q[:, 1], 4.))) + height.rivers(); H, b = courses.flatten(H, b)
+    for _ in range(2): o = courses.level(R, height.solve(R, H, b, quiet, True)); H = height.lean(H, o, R)
+    H = height.ridges(H, o, R); o = courses.level(R, height.solve(R, H, b)); br, tu = courses.plain(R, o, *structures(R, o)); F = fine(R, o, br, tu); h, edge = sculpt(H, F); h = courses.seat(height.peaks(h, b, F), F); T = expand(F)
     lv = [(0, 0, float(p[0]), 0., float(p[1]), 0.) for _, _, p in o['level']]; print('bridges', br.sum() * 8, 'm, tunnels', tu.sum() * 8, 'm,', len(T), 'tracks', round(sum(t['cum'][-1] for t in T) / 1000), 'km,', write(os.path.join(height.biome.__file__.rsplit('/tools', 1)[0], 'assets/map/map.bin'), h, edge, b, T, o, R, lv) >> 20, 'MB')
     if len(sys.argv) > 1: picture(sys.argv[1], h, T, b16=b)
