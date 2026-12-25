@@ -84,8 +84,12 @@ Dynamic resolution reacts to missed refreshes, not GPU timestamps. Timestamps in
 
 ## Districts
 
-`places.cpp` decides by region and place which style a street has (`style()`): modern, brick terraces, Japanese suburb, fishing village, villas, old town, farms. Each house of the pack `homes` gets a plot of its own (`home()`, `plot()`): fence, drive, garden and what belongs to that style. `tint()` keeps the colours of a district to one main colour (60%), a second (30%) and an accent (10%). `fresh()` prevents the same house nearby, `shop()` keeps shops of one kind apart and beach bars at the sea.
+`places.cpp` decides by region and place which style a street has (`style()`): modern, Heisei suburb (`h`), older mixed suburb, fishing village, villas, old town, farms. Each house of the pack `homes` gets a plot of its own (`home()`, `plot()`): fence, drive, garden and what belongs to that style. `tint()` keeps the colours of a district to one main colour (60%), a second (30%) and an accent (10%). `fresh()` prevents the same house nearby, `shop()` keeps shops of one kind apart and beach bars at the sea.
 A house family has 5 or 6 variants (letters a to f): mirrored, one storey more or less, other porch, roof or windows.
+The Heisei suburb has six families of six (`hohs1` to `hohs6`): hipped roof with a lower roof over the entrance, gable to the street, two wings, one storey with a veranda, late cube under a single slope, two generations. All use the same ivory, brown tiles, dark roofs, bronze frames and a little wood.
+The brick quarter is off the map but kept: source `tools/world/brick.py`, models `assets/shelf/brick.*`, which the game does not load.
+`BLEND=build/heisei.blend tools/world/build.sh homes hohs` saves the 36 houses as a Blender file for texturing: one named material per surface and colour, 1 UV unit = 1 m on walls, wood, concrete and slates (roof tiles 0.78). In the game slates are brick tiles stretched by `shingle()`; the file undoes that.
+`turns()` reserves what a long vehicle sweeps over at each street end before anything is placed, along the curve of `World::leave`; change both together.
 
 ## Cars
 
@@ -157,6 +161,15 @@ DirectX 12 with ray tracing, the same picture as here, and a basic version on Di
 - Reflections (setting "ray traced"): every second pixel per frame, cars every pixel; `temporal` fills the gaps (alpha -1 in `reflRaw`).
 - Tried on the big map and dropped, no measurable gain: thinning distant trees (0.7M triangles fewer), drawing only the painted marks in view, 48 or 96 hiding buildings. The G-buffer has no single expensive group: buildings, props, leaves and cars cost about the same each.
 - `--bench` also prints simulation and encoding time, triangles per detail level and how many boxes buildings hid. The chip has no fan: compare versions by alternating runs, never one after the other.
+
+## Status, 2026-12-25 (Heisei suburb)
+
+- The brick houses gave way to 36 Heisei houses, 2,200 to 3,800 triangles near, up to 850 at middle distance, up to 60 far, with walls, gate posts, carports, drives and vegetable beds of their own; electricity poles stand there too.
+- `--check`: 0 of 223,005 road samples blocked, 540 cars without a collision. Before `turns()` one to four of them clipped a fence or hedge at a corner, depending on where the houses fell.
+- The full map shows the car parks at every zoom (`badge` in `drawMap`), with an arrow down where they go below the ground, and a legend. In free roam it opens on the car instead of the north coast.
+- Passed: the four tests in both builds, `--soak`, the Windows cross-build. `world.nsl` baked again; `assets/windows/light.nsl` and the reference pictures in `docs/reference/mac` still show the world before.
+- `--bench` in the suburb at 21:00, five runs each, alternated: before 22.4 to 30.7 ms (median 24.3), now 22.8 to 39.0 ms (median 31.0). The runs scatter too much to say how much is the houses and how much a warm chip; the view draws 1.33M instead of 0.87M triangles, so some cost is likely. Measure again on a cool machine.
+- Not tested: Windows on a real PC, driving by a person. Not reviewed independently.
 
 ## Status, 2026-12-25 (seven modelled cars, districts, nature)
 

@@ -138,4 +138,4 @@ A root signature with root descriptors for the buffers and two tables of 32 text
 5. `--roam 2 --hour 12 --t 5`
 6. `--roam 3 --hour 17.3 --t 7`
 
-The pictures were taken again on 2026-12-25 with the new cars and districts and have not been compared with Windows yet. The six before them were, by eye: colours, light, shadows, reflections and interface match; trees and signs differ as described under Data. Never start the game with an unknown option such as `--help`: it opens the window.
+The pictures were taken again on 2026-12-25 with the new cars and districts and have not been compared with Windows yet. The Heisei suburb came later the same day and is not in them; `assets/windows/light.nsl` belongs to an older world too and has to be baked again on a PC. The six before them were, by eye: colours, light, shadows, reflections and interface match; trees and signs differ as described under Data. Never start the game with an unknown option such as `--help`: it opens the window.

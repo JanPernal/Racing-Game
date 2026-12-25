@@ -4,29 +4,9 @@ An open-world racing game set in Japan, with its own engine written from scratch
 
 ![Four places on the map: the neon city at night, a mountain village at sunset, the snowy pass and the lake road](docs/images/overview.jpg)
 
-## Play on Windows (test version)
+## Quick start on a Mac
 
-1. Download **Neon.Shuto.Windows.zip** from [Releases](https://github.com/JanPernal/Racing-Game/releases).
-2. Right-click it, choose **Extract All**, open the new folder and start **Neon Shuto.exe**.
-3. If Windows says "Windows protected your PC", choose **More info**, then **Run anyway**. The program is not signed.
-
-Needs 64-bit Windows 10 (1903 or newer) or 11. With a graphics card that traces rays (NVIDIA RTX, AMD RX 6000 or Intel Arc and newer, 4 GB or more) the picture is the Mac's; other cards get a simpler one without ray tracing or wet reflections. Tested on an RTX 4070 SUPER only. If it stops, a window shows the reason; please send that text or `%LOCALAPPDATA%\Neon Shuto\log.txt`.
-
-## Build it yourself on Windows
-
-Clone the repository, or choose **Code, Download ZIP** and **Extract All**, then double-click **Build for Windows.cmd**.
-
-```powershell
-git clone --depth 1 https://github.com/JanPernal/Racing-Game.git
-cd Racing-Game
-& ".\Build for Windows.cmd"
-```
-
-It looks for the compiler, CMake, Ninja, Python and Microsoft's shader compiler, lists what is missing and, if you agree, downloads it (at most 294 MB). It installs nothing in Windows and needs no administrator rights: everything goes into `build\tools`, and deleting that folder removes it. The finished game is `build\windows\Neon Shuto.exe`. After a `git pull`, run the same file again. On a PC with an NVIDIA RTX card it also offers DLSS (276 MB more). Allow 4 GB of free space.
-
-## Build and play on a Mac
-
-Needs an Apple Silicon Mac with macOS 15 or later, Xcode's command line tools and CMake.
+Needs an Apple Silicon Mac with macOS 15 or later, Xcode's command line tools (`xcode-select --install`) and [CMake](https://cmake.org/download/) (or `brew install cmake`). Paste this into Terminal:
 
 ```bash
 git clone --depth 1 https://github.com/JanPernal/Racing-Game.git
@@ -35,9 +15,45 @@ cmake -S . -B build && cmake --build build -j8
 open "build/Neon Shuto.app"
 ```
 
-The download is about 530 MB. An M3 or newer is recommended, because the game traces rays for reflections and shadows. On a MacBook Air M4 it does not hold 60 frames a second everywhere yet; that is being worked on.
+The download is about 700 MB. An M3 or newer is recommended, because the game traces rays for reflections and shadows. On a MacBook Air M4 it does not hold 60 frames a second everywhere yet; that is being worked on. The setting "Dashcam" (Settings, camera page) turns the picture into that of a cheap dashboard camera and draws faster.
 
-The setting "Dashcam" (Settings, camera page) turns the picture into that of a cheap dashboard camera and draws faster.
+## Quick start on Windows
+
+Needs 64-bit Windows 10 (1903 or newer) or 11, 4 GB of free space and, for the commands below, [Git](https://git-scm.com/downloads/win). Paste this into PowerShell:
+
+```powershell
+git clone --depth 1 https://github.com/JanPernal/Racing-Game.git
+cd Racing-Game
+& ".\Build for Windows.cmd"
+```
+
+Without Git: choose **Code, Download ZIP** on this page, then **Extract All**, and double-click **Build for Windows.cmd**.
+
+The script lists the tools it is missing and, if you agree, downloads them (at most 294 MB). It installs nothing in Windows and needs no administrator rights: everything goes into `build\tools`, and deleting that folder removes it. When it is done it offers to start the game, which is `build\windows\Neon Shuto.exe`. On a PC with an NVIDIA RTX card it also offers DLSS (276 MB more).
+
+With a graphics card that traces rays (NVIDIA RTX, AMD RX 6000 or Intel Arc and newer, 4 GB or more) the picture is the Mac's; other cards get a simpler one without ray tracing or wet reflections. Tested on an RTX 4070 SUPER only. If it stops, a window shows the reason; please send that text or `%LOCALAPPDATA%\Neon Shuto\log.txt`.
+
+**Without building:** [Releases](https://github.com/JanPernal/Racing-Game/releases) has a ready-made test version, **Neon.Shuto.Windows.zip**, from 23 December 2026. It is older than the code here. Extract it and start **Neon Shuto.exe**; if Windows says "Windows protected your PC", choose **More info**, then **Run anyway**, because the program is not signed.
+
+## Update to the latest version
+
+Close the game first. Your settings are kept.
+
+On a Mac, in Terminal, inside the `Racing-Game` folder:
+
+```bash
+git pull && cmake -S . -B build && cmake --build build -j8
+open "build/Neon Shuto.app"
+```
+
+On Windows, in PowerShell, inside the `Racing-Game` folder:
+
+```powershell
+git pull
+& ".\Build for Windows.cmd"
+```
+
+Only what changed is downloaded and built, so this is quicker than the first time. If you used **Download ZIP**, download and extract the new ZIP and run **Build for Windows.cmd** in it; move the old `build\tools` folder into the new `build` folder first to avoid downloading the tools again.
 
 ## Controls
 

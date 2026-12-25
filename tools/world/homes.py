@@ -1,5 +1,5 @@
-# Houses of four districts, each with one architecture and one palette, and what stands on their plots. Names: ho + jp old Japan, br brick quarter, vi coast villas, fa farms. Rules: docs/assets.md
-# Every base house is a function of its options; the letters a-f are the same house with other options: mirrored, other roof, annex, windows, plinth, shade. Place them with a near-white colour: SIDING 5 (brick, slate, shingles) takes the wall tint.
+# Houses of four districts, each with one architecture and one palette, and what stands on their plots. Names: ho + jp old Japan, hs Heisei suburb, vi coast villas, fa farms. Rules: docs/assets.md
+# Every base house is a function of its options; the letters a-f are the same house with other options: mirrored, other roof, annex, windows, plinth, shade. Place them with a near-white colour: SIDING 0, 3 and 5 (boards, render, tiles, slate, shingles) takes the wall tint.
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 import kit
@@ -35,9 +35,25 @@ def put(name, make, kind, tags, o=None, lim=(5600, 1150, 60), lods=3, centre=Fal
     o = o or SimpleNamespace(mir=0)
     def lev(l): m = G(l); make(m, o); return fit(flip(m) if o.mir else m, lim[l])
     near = lev(0); big = [near.v[i].y for f in near.f for i in f[0] if (near.v[f[0][1]] - near.v[f[0][0]]).cross(near.v[f[0][2]] - near.v[f[0][0]]).length > (.01 if centre else .09)]; h = max(big); hx, hz = near.hx, near.hz
+    if not centre: SRC[name + '_0'] = near
     model(name, lambda l: near if l == 0 else lev(l), kind, hx, hz, h, lods, far, near.boxes, near.lights[:4], centre, bevel=bevel, tags=tags, weight=weight, breaks=breaks)
     v = near.v; back, front = (-hz, hz) if centre else (-2 * hz, 0); over = (-hx - min(p.x for p in v), max(p.x for p in v) - hx, max(p.z for p in v) - front, back - min(p.z for p in v)); t = [len(q[2]) // 3 for q in A.OUT[-lods:]]
     print(f"SIZE {name:12s} {2 * hx:5.1f} x {2 * hz:4.1f} x {h:4.1f}  tris {'/'.join(map(str, t)):14s} over l r f b {' '.join('%.2f' % q for q in over)}{'  <-- TOO FAR OUT' if max(over) > 1.5 else ''}")
+def blend(path): # BLEND=file.blend tools/world/build.sh homes hohs saves level 0 of the houses for texturing in Blender: one named material per surface and colour, uv in metres, Z up, side by side
+    names = {v: k for k, v in MAT.items()}; keep = [q[3] for q in A.OUT if q[0] in SRC]
+    for i, ob in enumerate(keep):
+        ob.location, ob.rotation_euler = (i % 6 * 20, -(i // 6) * 20, 0), (pi / 2, 0, 0)
+        for slot, (mt, c) in zip(ob.data.materials, sorted({(f[1], tuple(round(q, 4) for q in f[2])) for f in SRC[ob.name].f})): slot.name = f"{names[mt & 255].lower()}{mt >> 8 if mt & 255 == MAT['SIDING'] else ''} {'%02x%02x%02x' % tuple(min(255, round(q ** (1 / 2.2) * 255)) for q in c)}"; slot.diffuse_color = (*c, 1); slot.use_nodes = True; slot.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*c, 1)
+        w = {}; me = ob.data; uv = me.uv_layers[0].data
+        for f in me.polygons: # the game stretches bricks into slates; here these roofs get metres and a material of their own
+            m_ = me.materials[f.material_index]
+            if m_.name.startswith(('siding5', 'slate')) and tuple(round(q, 3) for q in m_.diffuse_color[:3]) in (HSL, HSL2):
+                m_.name = m_.name.replace('siding5', 'slate')
+                for k in f.loop_indices: uv[k].uv = (uv[k].uv.x / .25, (uv[k].uv.y - 5) / .37)
+        for f in me.polygons: a = [uv[k].uv for k in f.loop_indices]; w.setdefault(me.materials[f.material_index].name.split()[0], []).append((abs(sum(a[k - 1].x * a[k].y - a[k].x * a[k - 1].y for k in range(len(a)))) / 2, f.area))
+        i or print('UV area / real area:', ', '.join(f'{k} {sum(q[0] for q in v) / sum(q[1] for q in v):.2f}' for k, v in sorted(w.items())))
+    [bpy.data.objects.remove(o) for o in list(bpy.data.objects) if o not in keep]; bpy.ops.outliner.orphans_purge(do_recursive=True); bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(path), compress=True); print(len(keep), 'houses in', path)
+SRC = {}
 def family(name, make, kind, tags, base, *var, lo=2600, hi=4600): # d-f are drawn with fewer triangles than a-c
     for k, v in enumerate(var): q = {**dict(mir=0, seed=k * 7 + 3, k=k), **base, **v}; put(name + 'abcdef'[k], make, kind, tags + q.pop('tag', ''), SimpleNamespace(**q), (hi if k < 3 else lo, 850, 60))
 def dye(c, k): return tuple(q * k for q in c) # one shade lighter or darker, same hue
@@ -195,109 +211,7 @@ def rake(m, x0, x1, pts, lo, hi, mat, col, par=0): # beam x0..x1 wide following 
         m.lod < 2 and m.poly([(x0, q[k][1], q[k][0]), (x1, q[k][1], q[k][0]), (x1, q[k + 1][1], q[k + 1][0]), (x0, q[k + 1][1], q[k + 1][0])], mat, col, par)
     if m.lod < 2: e = 2 * n - 1; m.poly([(x0, q[e][1], q[e][0]), (x1, q[e][1], q[e][0]), (x1, q[0][1], q[0][0]), (x0, q[0][1], q[0][0])], mat, col, par); m.poly([(x1, q[n][1], q[n][0]), (x0, q[n][1], q[n][0]), (x0, q[n - 1][1], q[n - 1][0]), (x1, q[n - 1][1], q[n - 1][0])], mat, col, par)
 
-# ============================================================ 2) brick quarter: brown brick, white sashes, stone lintels, slate, black gutters, dark green or black doors
 SASH, FRAME, CEDAR = (.78, .77, .73), (.030, .031, .034), (.33, .165, .080)
-BK, BK2, BK3, GREEN, BLACK, SLATE, SLATE2, POT = (.255, .158, .115), (.225, .136, .102), (.285, .182, .132), (.016, .042, .029), (.018, .019, .021), (.120, .128, .145), (.098, .103, .116), (.46, .20, .11)
-def chimney(m, x, z, y0, y1, o, w=.95, d=.50, pots=2):
-    B = ('SIDING', o.bk, 5); m.w = 2; m.bx(x - w / 2, x + w / 2, y0, y1, z - d / 2, z + d / 2, *B, 'd')
-    if m.lod < 2:
-        [m.bx(x - w / 2 - e, x + w / 2 + e, q0, q1, z - d / 2 - e, z + d / 2 + e, 'SIDING', c, k) for e, q0, q1, c, k in ((.04, y1 - .38, y1 - .30, o.bk, 5), (.07, y1 - .16, y1, STONEC, 6))]
-        for k in range(pots): q = x + (k + .5 - pots / 2) * w / pots; m.cyl((q, y1, z), (q, y1 + .42, z), .12, .10, 8 if m.lod == 0 else 5, 'SIDING', POT, 6); m.lod == 0 and m.cyl((q, y1 + .36, z), (q, y1 + .45, z), .125, .125, 8, 'SIDING', POT, 6)
-        m.lod == 0 and m.bx(x - w / 2 - .03, x + w / 2 + .03, y0 - .1, y0 + .55, z - d / 2 - .03, z + d / 2 + .03, 'METAL', LEAD, 0, 'du') if o.lead else None
-    m.w = 1
-def bay(m, x, w, d, y0, y1, o, z=0, roof=True, floors=((.95, 1.55),)): # canted bay window: white panels, sashes, slate hood or a leaded top
-    p = [(x - w / 2, z), (x - w / 2 + d * .85, z + d), (x + w / 2 - d * .85, z + d), (x + w / 2, z)]; col = SASH
-    for i in range(3):
-        f = Pl(m, p[i], p[i + 1]); n = 2 if i == 1 and f.L > 1.3 else 1; q = f.L / n; f.wall(0, f.L, (-2.5 if m.lod == 2 else -.5) if y0 < 1 else y0, y1, 'SIDING', col, 6, [((k + .5) * q, y0 + s, q - .16, h, 'w') for s, h in floors for k in range(n)], None, .06)
-        if m.lod == 0:
-            for g0, g1 in zip([.16] + [s + h + .20 for s, h in floors], [s - .14 for s, h in floors]): [f.box(k * q + .14, (k + 1) * q - .14, y0 + g0, y0 + g1, 0, .025, 'SIDING', tuple(c * .90 for c in col), 6) for k in range(n)]
-            f.box(-.03, f.L + .03, y0 - .02, y0 + .08, 0, .05, 'SIDING', STONEC, 6)
-    if m.lod < 2: # cornice, black gutter line, hood
-        def ring(e, y): return [(x - w / 2 - e, y, z), (x - w / 2 + d * .85 - e * .5, y, z + d + e), (x + w / 2 - d * .85 + e * .5, y, z + d + e), (x + w / 2 + e, y, z)]
-        A0, B0, C0 = ring(.02, y1 - .16), ring(.14, y1), ring(.14, y1 + .08)
-        for i in range(3): m.poly([A0[i], A0[i + 1], B0[i + 1], B0[i]], 'SIDING', col, 6); m.poly([B0[i], B0[i + 1], C0[i + 1], C0[i]], 'METAL', BLACK)
-    if roof:
-        i = len(m.f); r = .62; e = .14; b = [(x - w / 2 - e, y1 + .08, z), (x - w / 2 + d * .85 - .07, y1 + .08, z + d + e), (x + w / 2 - d * .85 + .07, y1 + .08, z + d + e), (x + w / 2 + e, y1 + .08, z)]; t = [(x - w / 2 + d * .9, y1 + r, z), (x + w / 2 - d * .9, y1 + r, z)]; g = hypot(r, d + e); m.w = 3
-        m.poly([b[1], b[2], t[1], t[0]], 'KAWARA', o.sl, 0, [(b[1][0], 0), (b[2][0], 0), (t[1][0], g), (t[0][0], g)]); m.poly([b[0], b[1], t[0]], 'KAWARA', o.sl, 0, [(0, 0), (1, 0), (.8, g)]); m.poly([b[2], b[3], t[1]], 'KAWARA', o.sl, 0, [(0, 0), (1, 0), (.2, g)]); shingle(m, i); m.w = 1
-        if m.lod == 0: [m.cyl(p, q, .035, .035, 5, 'METAL', LEAD) for p, q in ((b[1], t[0]), (b[2], t[1]), (t[0], t[1]))]
-    else: m.poly([(p[k][0], y1 + .08, p[k][1]) for k in range(4)], 'METAL', LEAD)
-def porch(m, a, y, h, o, z=0): # around the front door at x = a: pil white pilasters with an entablature, gab gabled hood on brackets, box open porch on posts, arch stone surround
-    f = W(m, 'f', z); w = .56; k = o.porch; c = SASH
-    if m.lod < 2:
-        n = max(1, round(y / .17)); D = .34; [m.bx(a - .75, a + .75, -.6 if i == 0 else y * i / n - .02, y * (i + 1) / n, z, z + D * (n - i) + .12, 'STONE', (.95, .90, .82), 1, 'db') for i in range(n)]
-        if k == 'pil': [f.box(a + s * (w + .16) - .13, a + s * (w + .16) + .13, y, y + h + .04, 0, .12, 'SIDING', c, 6, 'bd') for s in (-1, 1)]; f.box(a - w - .36, a + w + .36, y + h + .04, y + h + .30, 0, .16, 'SIDING', c, 6); f.box(a - w - .45, a + w + .45, y + h + .30, y + h + .38, 0, .30, 'SIDING', c, 6)
-        if k == 'arch': [f.box(a + s * (w + .11) - .11, a + s * (w + .11) + .11, y, y + h, 0, .06, 'SIDING', STONEC, 6, 'bd') for s in (-1, 1)]; f.box(a - w - .22, a + w + .22, y + h, y + h + .26, 0, .07, 'SIDING', STONEC, 6); f.box(a - .12, a + .12, y + h - .03, y + h + .33, .07, .11, 'SIDING', STONEC, 6)
-        if k == 'box': [(m.bx(a + s * .72 - .06, a + s * .72 + .06, y, y + h + .06, z + .78, z + .90, 'WOOD', c, 0, 'd'), f.box(a + s * .72 - .06, a + s * .72 + .06, y, y + h + .06, 0, .06, 'WOOD', c, 0, 'bd')) for s in (-1, 1)]
-    if k in ('gab', 'box'):
-        d = .75 if k == 'gab' else 1.0; y2 = y + h + .06; sroof(m, a - .74, a + .74, z - .05, z + d, y2 + .14, .52, .14, col=o.sl, axis='z', infill=('SIDING', c, 6), og=.10, wood=c, soffit=c, gutter=False)
-        if m.lod < 2: [m.bx(a + s * .68 - .06, a + s * .68 + .06, y2 - .02, y2 + .14, z, z + d, 'WOOD', c, 0, 'b') for s in (-1, 1)]; m.bx(a - .74, a + .74, y2 - .02, y2 + .14, z + d - .10, z + d, 'WOOD', c); k == 'gab' and [m.tube([(a + s * .68, y2 - .75, z + .02), (a + s * .68, y2 - .40, z + .18), (a + s * .68, y2 - .04, z + d - .12)], .045, 5, 'WOOD', c) for s in (-1, 1)]
-    ly = y + h - .30; s = 1 if a < 0 else -1; lx = a + s * .98
-    if m.lod < 2 and k != 'pil' or m.lod == 0: m.bx(lx - .09, lx + .09, ly - .16, ly + .16, z + .06, z + .24, 'EMISSIVE', (1, .72, .42), 12); m.bx(lx - .11, lx + .11, ly + .16, ly + .21, z, z + .26, 'METAL', BLACK)
-    m.lights.append((lx, ly, z + .42, 9, 5.6, 2.8, 8, .12))
-def dormer(m, x, z, y, w, o, D=2.2): # white dormer window with its own small slate roof; (x, z) middle of its front, y sill height
-    walls(m, x - w / 2, x + w / 2, z - D, z, y - .6, y + 1.25, ('SIDING', SASH, 6), 'flr', f=[(x, y + .05, w - .30, 1.05, 'w')], rec=.05); sroof(m, x - w / 2, x + w / 2, z - D, z, y + 1.25, .55, .14, col=o.sl, axis='z', infill=('SIDING', SASH, 6), og=.12, wood=SASH, soffit=SASH, gutter=False)
-def dentil(m, x0, x1, y, z, o): # brick teeth under the eaves
-    if m.lod < 2: f = W(m, 'f', z); f.box(x0, x1, y - .10, y, 0, .07, 'SIDING', STONEC, 6); m.lod == 0 and [f.box(q - .055, q + .055, y - .21, y - .10, 0, .06, 'SIDING', STONEC, 6) for q in lin(x0 + .12, x1 - .12, round((x1 - x0) / .30))]
-def ivy(m, x0, x1, y1, seed, z=0): # climber on the wall around a corner of the facade
-    if m.lod == 2: return
-    r = random.Random(seed); n = 150 if m.lod == 0 else 34; g = 1 if m.lod == 0 else 1.9
-    for k in range(n): t = r.random(); y = y1 * t ** .8 + .1; w = (1 - t * .62) * (x1 - x0); x = x0 + r.random() * w if x0 < 0 else x1 - r.random() * w; s = r.uniform(.12, .20) * g; a = r.uniform(-.8, .8); c = r.uniform(.7, 1.15); u, v = V(cos(a), sin(a), r.uniform(.1, .4)) * s, V(-sin(a), cos(a), r.uniform(-.3, .2)) * s; q = V(x, y, z + r.uniform(.05, .14)); m.poly([q - u - v * .5, q + u * .8 - v * .7, q + u * .6 + v, q - u * .7 + v * .8], 'LEAF', (.20 * c, .27 * c, .13 * c))
-BRK = dict(bk=BK, sl=SLATE, door=GREEN, base=.51, up=2.85, pitch=.72, porch='pil', lead=1, bay=1, dorm=0, ivy=0)
-def terr(m, o, end): # house in a row: party walls flush at +-hx, each carries half of the raised fire wall, so neighbours of any height join; end: the right side is free
-    L = m.lod; X, D = o.W / 2, o.D; B = ('SIDING', o.bk, 5); m.door = o.door; m.seed = o.seed; y1 = o.base + 2.95; y2 = y1 + o.up; s = o.ds; dx = s * (X - 1.05); bx_ = -s * (X - 1.72); wu = 1.05
-    up = [(bx_, y1 + .75, 1.5 if o.bay < 2 else .1, 1.65, 'W2' if o.bay < 2 else 'N'), (dx, y1 + .75, wu, 1.65, 'W')]
-    walls(m, -X, X, -D, 0, 0 if L else -2.5, y2, B, 'fblr', f=[(dx, o.base, 1.06, 2.55, 'D')] + ([] if o.bay else [(bx_, o.base + .75, 1.6, 1.75, 'W2')]) + [q for q in up if q[4] != 'N'], b=[(-s * 1.3, .5 + .75, 1.5, 1.5, 'W2'), (s * 1.5, .3, .95, 2.1, 'D'), (-1.3, y1 + .75, 1.1, 1.5, 'W'), (1.4, y1 + .75, 1.1, 1.5, 'W')], r=[(2.0, y1 + .75, .95, 1.6, 'W'), (D - 2.2, y1 + .75, .95, 1.6, 'W'), (D - 2.4, o.base + .8, 1.05, 1.6, 'W')] if end else [])
-    if L < 2: m.bx(-X, X, -2.5, .02, -D, 0, 'CONCRETE', (.40, .39, .37), 0, 'ud'); f = W(m, 'f', 0); f.box(-X, X, -.4, .34, 0, .05, 'SIDING', STONEC, 6, 'bdlr'); f.box(-X, X, y1 + .30, y1 + .44, 0, .05, 'SIDING', STONEC, 6, 'blr')
-    R = D / 2 * o.pitch; ov = .24; i = len(m.f); S.roof(m, -X, X, -D, 0, y2, R, ov, kind='slate', col=o.sl, infill=('SIDING', o.bk, 5), og=0, wood=SASH, soffit=SASH, gutter=False); shingle(m, i); dentil(m, -X, X, y2 - .12, 0, o)
-    P_ = [(ov - .06, y2 - (ov - .06) * o.pitch), (-D / 2, y2 + R), (-D - ov + .06, y2 - (ov - .06) * o.pitch)]
-    for x0, x1 in ((-X, -X + .17), (X - .17, X)): rake(m, x0, x1, P_, -.30, .30, *B); L < 2 and rake(m, x0, x1, P_, .30, .38, 'SIDING', STONEC, 6)
-    if o.bay: bay(m, bx_, 2.5, .72, o.base, y1 - .02 if o.bay < 2 else y2 - .35, o, floors=((.78, 1.70),) if o.bay < 2 else ((.78, 1.65), (3.62, 1.65)), roof=o.bay < 2 or o.pitch < .7)
-    porch(m, dx, o.base, 2.6, o); cx = X - .60; [chimney(m, q, -D / 2 - .1, y2 + R - .5, y2 + R + 1.15, o, .94, .56, 3) for q in ([cx, -cx] if o.k == 2 else [cx])]
-    if o.dorm: dormer(m, bx_ if o.dorm == 1 else 0, -1.25, y2 + 1.05, 1.35 if o.dorm == 1 else 2.0, o)
-    gutter(m, -X + .18, X - .18, y2 - ov * o.pitch - .02, ov + .05, 0, .2, s * (X - .30)); o.ivy and ivy(m, *((-X + .22, -X + 1.2) if s > 0 else (X - 1.2, X - .22)), 4.8, o.seed); centred(m, -X, X, D); m.boxes = [(0, -D / 2, X, D / 2, -2.5, y2 + 1.2)]
-def var_t(W0): return (dict(), dict(ds=-1, bay=2, bk=BK2, door=BLACK, porch='arch', up=2.95), dict(porch='gab', dorm=1, bay=0, bk=BK3, ivy=1, sl=SLATE2), dict(ds=-1, porch='box', bay=1, base=.68, door=BLACK), dict(bay=0, porch='pil', dorm=2, pitch=.80, bk=BK2, door=BLACK), dict(bay=2, porch='gab', ds=-1, up=2.7, pitch=.64, bk=BK3, sl=SLATE2))
-T0 = dict(BRK, W=5.8, D=9.0, ds=1)
-for q, (nm, mir) in enumerate((('hobr1', 0),)): # letters a c e: free side on the right, b d f mirrored, so on the left
-    for k, v in enumerate(var_t(0)): u = {**dict(seed=k * 5 + 2, k=k), **T0, **v, 'mir': k & 1}; u['ds'] *= -1 if k & 1 else 1; put(nm + 'abcdef'[k], lambda m, o: terr(m, o, 1), 'low', 'br,terrace,end,' + ('left' if k & 1 else 'right'), SimpleNamespace(**u), (4600 if k < 3 else 2600, 850, 60))
-family('hobr2', lambda m, o: terr(m, o, 0), 'low', 'br,terrace,mid,small', T0, *[{**v, 'seed': 40 + 7 * k, 'k': k + 2} for k, v in enumerate(var_t(0))])
-def pair(m, o): # semi-detached: two mirrored halves under one hipped roof, a wing with a white barge board on each half
-    X, D = o.W / 2, o.D; B = ('SIDING', o.bk, 5); y1 = o.base + 2.9; y2 = y1 + o.up; ww, wd = o.wing, .9; z = -wd
-    def half(m, seed): # x from 0 to X
-        L = m.lod; m.door = o.door; m.seed = seed; m.lights = []; w0, w1 = (X - ww, X) if o.out else (0, ww); a = (w0 + w1) / 2; dx = 1.0 if o.out else X - 1.05; ux = (X - ww) / 2 if o.out else (ww + X) / 2; y0 = 0 if L else -2.5
-        walls(m, 0, X, -D, z, y0, y2, B, 'fbr', f=[(dx, o.base, 1.06, 2.5, 'D'), (ux, y1 + .75, 1.1, 1.55, 'W')], b=[(1.5, 1.2, 1.4, 1.5, 'W2'), (4.2, .3, .95, 2.1, 'D'), (1.6, y1 + .75, 1.1, 1.5, 'W'), (4.3, y1 + .75, 1.1, 1.5, 'W')], r=[(2.6, y1 + .75, .95, 1.55, 'W'), (D - wd - 2.2, y1 + .75, .95, 1.55, 'W'), (D - wd - 2.6, o.base + .8, 1.05, 1.6, 'W')])
-        walls(m, w0, w1, z, 0, y0, y2, B, 'flr', f=[(a, y1 + .75, 1.7, 1.6, 'W2')] + ([] if o.bay else [(a, o.base + .75, 1.7, 1.7, 'W2')])); g = ww / 2 * .95
-        S.roof(m, w0, w1, -D / 2, 0, y2, g, .32, kind='slate', col=o.sl, axis='z', infill=('SIDING', SASH, 6) if o.tim else B, og=.30, wood=SASH, soffit=SASH, gutter=False)
-        if L < 2:
-            f = W(m, 'f', 0); m.bx(0, X + .04, -2.5, .34, -D, z + .04, 'SIDING', STONEC, 6, 'dl'); m.bx(w0 - .04, w1 + .04, -2.5, .34, z, .04, 'SIDING', STONEC, 6, 'db'); f.box(w0, w1, y1 + .30, y1 + .44, 0, .05, 'SIDING', STONEC, 6)
-            if o.tim: f.box(w0, w1, y2 - .08, y2 + .10, 0, .08, 'WOOD', BLACK); [f.box(a + q - .06, a + q + .06, y2 + .10, y2 + g * (1 - abs(q) / (ww / 2)) - .16, 0, .05, 'WOOD', BLACK, 0, 'bd') for q in (-1.05, -.52, 0, .52, 1.05)]
-            else: f.box(a - .28, a + .28, y2 + .45, y2 + 1.0, 0, .04, 'SIDING', STONEC, 6)
-            m.cyl((a, y2 + g - .1, .26), (a, y2 + g + .55, .26), .05, .025, 6, 'WOOD', SASH); dentil(m, *((0, X - ww) if o.out else (ww, X)), y2 - .05, z, o)
-        if o.bay: bay(m, a, 2.5, .72, o.base, y1 - .02, o)
-        porch(m, dx, o.base, 2.55, o, z); gutter(m, *((0, X - ww - .32) if o.out else (ww + .32, X + .3)), y2 - .32 * o.pitch, z + .37, z, .2, .22 if o.out else X - .16); chimney(m, X - 1.9, -D * .62, y2 + 1.2, y2 + D / 2 * o.pitch + .9, o, .9, .5, 2)
-    q = [G(m.lod), G(m.lod)]; half(q[0], o.seed); half(q[1], o.seed + 3); flip(q[1]); i = len(m.f); [m.add(k) for k in q]; m.lights = q[0].lights + q[1].lights
-    S.roof(m, -X, X, -D, z, y2, (D - wd) / 2 * o.pitch, .32, kind='slate', col=o.sl, form=o.form, infill=B, og=.12, wood=SASH, soffit=SASH, gutter=False); shingle(m, i); chimney(m, 0, -D / 2 - .4, y2 + (D - wd) / 2 * o.pitch - .6, y2 + (D - wd) / 2 * o.pitch + 1.1, o, 1.5, .6, 4)
-    centred(m, -X, X, D); m.boxes = [(0, (z - D) / 2, X, (D - wd) / 2, -2.5, y2 + 1), *[(s * ((X - ww / 2) if o.out else ww / 2), z / 2, ww / 2, wd / 2, -2.5, y2 + 1) for s in (-1, 1)]]
-family('hobr3', pair, 'low', 'br,semi,large', dict(BRK, W=12.4, D=9.4, wing=3.3, out=1, form='hip', tim=0, pitch=.70, up=2.75, porch='gab'),
-    dict(), dict(out=0, bk=BK2, door=BLACK, porch='box', tim=1, wing=3.1), dict(form='gable', bay=0, bk=BK3, sl=SLATE2, porch='arch'), dict(tim=1, bk=BK3, door=BLACK, porch='pil', pitch=.62, W=11.8), dict(out=0, bay=0, form='gable', porch='gab', base=.68, sl=SLATE2, bk=BK2), lo=3500)
-
-def cottage(m, o): # small detached house: gabled wing with a bay window, porch in the corner, hipped or gabled main roof; annex: garage or garden room
-    a_ = o.ann; X0, W_, D = -(o.W + a_) / 2, o.W, o.D; X1 = X0 + W_; B = ('SIDING', o.bk, 5); m.door = o.door; m.seed = o.seed; L = m.lod; y0 = 0 if L else -2.5; y1 = o.base + 2.85; y2 = y1 + o.up; ww, wd = o.wing, o.wd; z = -wd; c = X0 + ww / 2; dx = X0 + ww + (.95 if o.porch != 'pil' else (W_ - ww) / 2); one = o.up < 2
-    ux = X0 + (ww + W_) / 2 + .2
-    walls(m, X0, X1, -D, z, y0, y2, B, 'fblr', f=[(dx, o.base, 1.06, 2.45, 'D')] + ([] if one else [(ux, y1 + .7, 1.5, 1.5, 'W2')]) + ([(X1 - .85, o.base + .85, .9, 1.55, 'W')] if W_ - ww > 3.6 else []), b=[(X0 + 1.7, 1.2, 1.5, 1.5, 'W2'), (X1 - 1.7, .3, .95, 2.1, 'D')] + ([] if one else [(X0 + 1.7, y1 + .7, 1.1, 1.45, 'W'), (X1 - 1.7, y1 + .7, 1.1, 1.45, 'W')]), r=([] if a_ else [(2.2, o.base + .8, 1.05, 1.6, 'W')]) + ([] if one else [(2.0, y1 + .7, 1.0, 1.45, 'W'), (D - wd - 2, y1 + .7, 1.0, 1.45, 'W')]), l=[(D - wd - 2.0, o.base + .8, 1.05, 1.6, 'W')] + ([] if one else [(2.4, y1 + .7, 1.0, 1.45, 'W')]))
-    g = ww / 2 * .98; walls(m, X0, X0 + ww, z, 0, y0, y2, B, 'flr', f=([] if one else [(c, y1 + .7, 1.7, 1.5, 'W2')]) + ([] if o.bay else [(c, o.base + .75, 1.7, 1.7, 'W2')])); i = len(m.f)
-    S.roof(m, X0, X0 + ww, -D / 2, 0, y2, g, .32, kind='slate', col=o.sl, axis='z', infill=('SIDING', SASH, 6) if o.tim else B, og=.30, wood=SASH, soffit=SASH, gutter=False); R = (D - wd) / 2 * o.pitch; S.roof(m, X0, X1, -D, z, y2, R, .32, kind='slate', col=o.sl, form=o.form, infill=B, og=.22, wood=SASH, soffit=SASH, gutter=False); shingle(m, i); f = W(m, 'f', 0)
-    if L < 2:
-        m.bx(X0 - .04, X1 + .04, -2.5, .34, -D - .04, z + .04, 'SIDING', STONEC, 6, 'd'); m.bx(X0 - .04, X0 + ww + .04, -2.5, .34, z, .04, 'SIDING', STONEC, 6, 'db'); one or f.box(X0, X0 + ww, y1 + .28, y1 + .42, 0, .05, 'SIDING', STONEC, 6); m.cyl((c, y2 + g - .1, .26), (c, y2 + g + .55, .26), .05, .025, 6, 'WOOD', SASH); dentil(m, X0 + ww, X1, y2 - .05, z, o)
-        if o.tim: f.box(X0, X0 + ww, y2 - .08, y2 + .10, 0, .08, 'WOOD', BLACK); [f.box(c + q - .06, c + q + .06, y2 + .10, y2 + g * (1 - abs(q) / (ww / 2)) - .16, 0, .05, 'WOOD', BLACK, 0, 'bd') for q in (-1.05, -.52, 0, .52, 1.05)]
-        else: walls(m, c - .3, c + .3, -.3, .02, y2 + .5, y2 + 1.15, ('SIDING', STONEC, 6), 'f')
-    if o.bay: bay(m, c, 2.5, .72, o.base, y1 - .02 if not one else y2 - .12, o)
-    porch(m, dx, o.base, 2.5, o, z); gutter(m, X0 + ww + .32, X1 + .2, y2 - .32 * o.pitch, z + .37, z, .2, X1 - .16); chimney(m, X1 - .9 if o.form == 'gable' else X1 - 2.6, -D / 2 - 1.2, y2 + .8, y2 + R + 1.0, o, .95, .55, 2)
-    if o.dorm: dormer(m, X1 - 1.9, z - .75, y2 + .75, 1.35, o)
-    if a_: h = 2.75; walls(m, X1, X1 + a_, -D + 1.5, z - .9, y0, h, B, 'fbr', f=[(X1 + a_ / 2, .06, a_ - .7, 2.15, 'G')] if o.gar else [(X1 + a_ / 2, o.base + .6, a_ - 1.1, 1.6, 'W2')], r=[(2.0, 1.2, 1.1, 1.3, 'W')]); i = len(m.f); S.roof(m, X1 + .02, X1 + a_, -D + 1.5, z - .9, h, a_ / 2 * .8, .25, kind='slate', col=o.sl, axis='z', infill=B, og=.15, wood=SASH, soffit=SASH, gutter=False); shingle(m, i); L < 2 and m.bx(X1, X1 + a_ + .04, -2.5, .05, -D + 1.46, z - .86, 'CONCRETE', (.4, .39, .37), 0, 'dl')
-    o.ivy and ivy(m, X1 - 3.4, X1 - 2.2, y2 - .6, o.seed, z); centred(m, X0, X1 + a_, D); m.boxes = [((X0 + X1) / 2, (z - D) / 2, W_ / 2, (D - wd) / 2, -2.5, y2 + 1), (c, z / 2, ww / 2, wd / 2, -2.5, y2 + 1)] + ([(X1 + a_ / 2, (z - .9 - D + 1.5) / 2, a_ / 2, (D - wd - 2.4) / 2, -2.5, 3.4)] if a_ else [])
-family('hobr4', cottage, 'low', 'br,detached', dict(BRK, W=7.8, D=8.6, wing=3.4, wd=1.0, form='gable', tim=0, up=2.7, porch='gab', ann=0, gar=0, base=.34, tag=',small'),
-    dict(), dict(mir=1, ann=3.2, gar=1, bk=BK2, door=BLACK, porch='arch', form='hip', tag=''), dict(up=.55, W=9.0, dorm=1, bk=BK3, porch='box', pitch=.85, ivy=1), dict(mir=1, tim=1, bay=0, sl=SLATE2, bk=BK3, door=BLACK, porch='gab', form='hip', wing=3.2), dict(up=.6, W=8.6, dorm=1, pitch=.92, ann=2.9, gar=0, bk=BK2, porch='gab', tim=1, tag=''))
-
 # ============================================================ 3) coast villas: off-white render, warm cedar, charcoal frames, sandstone, low shingle or mono-pitch roofs
 REN, REN2, REN3, SHG, SHG2, SSTONE, PAVE = (.76, .72, .63), (.72, .67, .57), (.78, .75, .68), (.30, .235, .185), (.255, .215, .18), (1, .86, .62), (1, .92, .78)
 SK = dict(r=lambda o: ('SIDING', o.re, 6), c=lambda o: ('SIDING', o.ce, 2), s=lambda o: ('STONE', SSTONE, 3))
@@ -493,6 +407,100 @@ def shed(m, o): # tool shed: boards, sliding door, tiled single or double slope
     firewood(m, lod, P, a + .95, x - .1, .02, 1.15, .06, .36, o.seed, .15) if o.log else jwin(m, P, x - 1.0, x - .3, 1.05, 1.65, 'g', o); m.hx, m.hz = x, D / 2; m.boxes = None
 for k, v in enumerate((dict(), dict(mir=1, gab=0, W=3.4, D=2.4, tb=FT3, log=0))): put('hofashed' + 'ab'[k], shed, 'trad', 'fa,shed,small', SimpleNamespace(**{**dict(mir=0, seed=k * 9 + 5, gab=1, log=1), **FA, **dict(W=4.0, D=2.8, tb=FT2), **v}), (2200, 500, 60))
 
+# ============================================================ 2) Heisei suburb (1989-2019): ivory boards or render, brown tiles, dark slate or tiled roofs, bronze sashes with shutter boxes, balconies with closed fronts. 60 % ivory and beige, 30 % dark brown, 10 % warm wood
+IVO, IVO2, IVO3, TILE, DBR, HWOOD, BRZ, HSL, HSL2, FLOOR = (.80, .745, .645), (.70, .635, .535), (.765, .735, .675), (.315, .225, .165), (.150, .112, .088), (.36, .215, .125), (.105, .080, .062), (.112, .104, .102), (.150, .125, .108), (.40, .335, .275)
+HSK = dict(b=lambda c: ('SIDING', c, 0), p=lambda c: ('SIDING', c, 3), t=lambda c: ('SIDING', TILE, 5), d=lambda c: ('SIDING', DBR, 0), w=lambda c: ('SIDING', HWOOD, 2)) # b boards, p render, t brown tiles, d dark boards, w upright cedar
+def hbody(m, x0, x1, z0, z1, y0, y1, skin, **k): S.body(m, x0, x1, z0, z1, y0, y1, *skin, fr=BRZ, **k)
+def hroof(m, x0, x1, z0, z1, y, rise, o, form='gable', axis='x', over=.55, og=.40, infill=None): # slates 91 cm wide in courses of 18 cm, or tiles
+    i = len(m.f); S.roof(m, x0, x1, z0, z1, y, rise, over, o.rk, o.rc, form, axis, infill or o.up, og, wood=BRZ, soffit=(.66, .61, .53)); o.rk == 'slate' and shingle(m, i, .25, .37)
+def geya(m, x0, x1, z0, z1, yb, yf, o): i = len(m.f); S.shed(m, x0, x1, z0, z1, yb, yf, o.rc, o.rk); o.rk == 'slate' and shingle(m, i, .25, .37); m.lod == 0 and m.cyl((x0, yf - .06, z1 + .06), (x1, yf - .08, z1 + .06), .05, .05, 6, 'METAL', BRZ)
+def belt(m, x0, x1, z0, z1, y, sides='flr'): # dark strip between the storeys
+    if m.lod < 2: [F(m, c, p).box(*q, y - .07, y + .07, 0, .04, 'METAL', BRZ) for c, p, q in (('f', z1, (x0, x1)), ('b', z0, (-x1, -x0)), ('r', x1, (-z1, -z0)), ('l', x0, (z0, z1))) if c in sides]
+def debay(m, a, z, y, w, h, o, skin): # box window standing out by 45 cm under its own little roof
+    x0, x1 = a - w / 2 - .12, a + w / 2 + .12; hbody(m, x0, x1, z - .05, z + .45, y - .22, y + h + .10, skin, f=[(a, y, w, h, 'n')], sides='flr'); m.poly([(x0, y - .22, z), (x1, y - .22, z), (x1, y - .22, z + .45), (x0, y - .22, z + .45)], *skin); geya(m, x0 - .08, x1 + .08, z, z + .58, y + h + .42, y + h + .14, SimpleNamespace(rc=BRZ, rk='metal'))
+def hporch(m, a, z, o, w=2.1, d=1.15): # tiled steps, and over them f: a deep lintel on a tiled wing wall, p: a slab on slim posts, g: a gabled hood on timber posts, n: nothing (a balcony covers it)
+    f = F(m, 'f', z); x0, x1 = a - w / 2, a + w / 2; S.step(m, x0, x1, z + d, (.15, .30), z, FLOOR); k = o.porch; f.lamp(a + .78, 2.05)
+    if k in 'fp': m.bx(x0, x1, 2.68, 2.86, z, z + d, *(('METAL', BRZ, 0) if k == 'p' else o.ac), 'b'); m.lod < 2 and m.poly([(x0 + .04, 2.67, z), (x1 - .04, 2.67, z), (x1 - .04, 2.67, z + d - .04), (x0 + .04, 2.67, z + d - .04)], 'SIDING', HWOOD, 2)
+    if k == 'f': m.bx(x0, x0 + .20, -.5, 2.68, z, z + d, *o.ac, 'bud')
+    if k == 'p' and m.lod < 2: [m.bx(q - .04, q + .04, .1, 2.68, z + d - .12, z + d - .04, 'METAL', BRZ, 0, 'ud') for q in (x0 + .08, x1 - .08)]
+    if k == 'g': hroof(m, x0, x1, z - .05, z + d, 2.78, .55, o, 'gable', 'z', .22, .16); m.bx(x0, x1, 2.62, 2.78, z + d - .13, z + d, 'WOOD', HWOOD); m.lod < 2 and [(m.bx(q - .06, q + .06, .1, 2.62, z + d - .13, z + d, 'WOOD', HWOOD, 0, 'ud'), m.bx(q - .05, q + .05, 2.64, 2.78, z, z + d - .13, 'WOOD', HWOOD, 0, 'fb')) for q in (x0 + .07, x1 - .07)]
+def hbalc(m, z, a0, a1, y, o, dep=1.05, wash=0, side='lr'): # closed front in one skin of the house, or bronze bars
+    F(m, 'f', z).balcony(a0, a1, y, dep, 'panel' if o.bal != 'r' else 'bars', *((o.ac[1], o.ac[2]) if o.bal == 'a' else (BRZ, 0) if o.bal == 'r' else (o.up[1], o.up[2])), wash=wash, side=side)
+def works(m, x0, x1, zf, D, top, o): # pipes, meters and machines along the sides; which side carries what depends on the variant
+    a, b = (('r', x1), ('l', x0))[::1 if o.k & 1 else -1]; q = D - .7; F(m, *a, zf).kit(f'pipe@.3 meter@.9 gas@{q * .45:.1f} vent@{q * .34:.1f},2.6 ac@{q * .72:.1f} vent@{q * .6:.1f},{top - .5:.1f}', top); F(m, *b, zf).kit(f'pipe@{q:.1f} ac@{q * .4:.1f},{top - .9:.1f} heater@{q * .82:.1f} vent@{q * .55:.1f},2.6' + (' dish@1,4.6' if top > 4 and o.k % 3 == 1 else ''), top)
+def hopt(o): o.lo, o.up, o.ac = [HSK[q](c) for q, c in ((o.skin[0], o.c1), (o.skin[1], o.c2), (o.skin[2], o.c1))]; return o # skins of the ground floor, the upper floor and the accent
+def hpv(m, x0, x1, zr, yr, sl, n, down=2.0): S.solar(m, x0, x1, zr + .35, yr - .35 * sl + .05, zr + .35 + down, yr - (.35 + down) * sl + .05, n) # panels on the front slope below a ridge at (zr, yr)
+HS = dict(skin='bbt', c1=IVO, c2=IVO, rk='slate', rc=HSL, porch='f', bal='u', ann=0, pv=0, up2=2.7)
+
+def hs1(m, o): # about 1990: hipped roof, a lower roof over the entrance, balcony over the living room, box window; annex: room with its own roof
+    hopt(o); A_ = o.ann; x0 = -(o.W + A_) / 2; x1 = x0 + o.W; D = o.D; z = -1.0; y1 = 3.12; y2 = y1 + o.up2; dx = x0 + 1.55; g = x0 + o.W * .46; c = (g + x1) / 2; e = (x0 + g) / 2; lv = o.W * .54 - 1.5; q = D + z
+    hbody(m, x0, x1, -D, z, .45, y1, o.lo, f=[(dx, .45, 1.0, 2.15, 'D'), (dx + 1.35, 1.0, .5, 1.4, 'n')] + ([] if o.deb else [(c, .5, lv, 2.05, 's')]), b=[(x0 + 1.6, 1.2, 1.2, .9, 'g'), (0, 1.4, .7, .7, 'g'), (x1 - 1.8, .9, 1.7, 1.2, 's')], l=[(2.0, 1.4, .6, .9, 'g'), (q - 1.6, 1.2, 1.2, 1.0, 'g')], r=[] if A_ else [(1.7, 1.0, 1.7, 1.2, 's'), (q - 1.8, 1.3, 1.2, .9, 'g')])
+    hbody(m, x0, x1, -D, z, y1, y2, o.up, f=[(e, y1 + .95, 1.7, 1.15, 'sr'), (c, y1 + .22, lv, 1.95, 's')], b=[(x0 + 1.8, 4.05, 1.2, 1.1, 'h'), (x1 - 1.8, 4.05, 1.7, 1.1, 'sr')], l=[(2.2, 4.05, 1.2, 1.1, 'h'), (q - 1.7, 4.2, .7, .9, 'h')], r=[(2.0, 4.05, 1.2, 1.1, 'h'), (q - 2, 4.05, 1.2, 1.1, 'h')]); belt(m, x0, x1, -D, z, y1); S.base(m, x0, x1, -D, z)
+    B = q / 2; hroof(m, x0, x1, -D, z, y2, B * o.pitch, o, o.form); geya(m, x0 - .4, g + .05, z - .02, z + 1.1, y1 + .50, y1 + .06, o); hbalc(m, z, g + .1, x1 - .02, y1 + .12, o, 1.1, .7 if o.k in (0, 3) else 0); o.deb and debay(m, c, z, .85, lv, 1.6, o, o.ac)
+    hporch(m, dx, z, SimpleNamespace(**{**vars(o), 'porch': 'n'})); m.lod < 2 and [m.bx(p - .06, p + .06, .1, 3.02, z + .86, z + .98, 'WOOD', HWOOD, 0, 'ud') for p in (x0 + .1, g - .15)]
+    if A_: h = 2.85; hbody(m, x1, x1 + A_, -D + 1.2, z - .7, .45, h, o.lo, f=[(x1 + A_ / 2, .5, A_ - 1.1, 2.0, 's')], r=[(2, 1.1, 1.7, 1.2, 's')], b=[(x1 + A_ / 2, 1.2, 1.2, 1, 'g')], sides='fbr'); S.base(m, x1, x1 + A_, -D + 1.2, z - .7); hroof(m, x1 + .02, x1 + A_, -D + 1.2, z - .7, h, (q - .5 - 1.4) / 2 * o.pitch, o, 'gable', 'x', .4, .3, o.lo)
+    o.pv and hpv(m, x0 + 2.6, x1 - 2.6, z - B, y2 + B * o.pitch, o.pitch, 4, 1.7); works(m, x0, x1 + A_, z - (.7 if A_ else 0), D - .8, 2.6 if A_ else y2 - .3, SimpleNamespace(k=o.k | 1 if A_ else o.k)); F(m, 'f', z).bracket(x0 + .5, y2 - .5); o.k in (0, 2) and S.antenna(m, x1 - 3, y2 + B * o.pitch - .3, z - B)
+    centred(m, x0, x1 + A_, D); m.boxes = [((x0 + x1) / 2, (z - D) / 2, o.W / 2, q / 2, -2.5, y2 + .8)] + ([(x1 + A_ / 2, (z - .7 - D + 1.2) / 2, A_ / 2, (q - 1.9) / 2, -2.5, 3.6)] if A_ else [])
+family('hohs1', hs1, 'low', 'hs,house', dict(HS, W=9.2, D=8.8, form='hip', pitch=.48, deb=0),
+    dict(), dict(mir=1, form='gable', deb=1, skin='tbt', bal='a', c2=IVO3), dict(ann=3.4, rk='tile', rc=HSL2, c1=IVO2, c2=IVO, skin='ppt', tag=',large'), dict(mir=1, W=8.4, rk='tile', skin='bbd', bal='r', c1=IVO3, c2=IVO3, tag=',small'), dict(W=10.0, form='iri', rk='tile', skin='tpt', deb=1, D=9.2, pitch=.55), dict(mir=1, ann=3.0, form='gable', c1=IVO2, c2=IVO3, bal='a', pv=1, tag=',large'))
+
+def hs2(m, o): # about 1998: gable to the street, a balcony across the whole front, brown tiles below, entrance under the balcony
+    hopt(o); X = o.W / 2; D = o.D; z = -1.3; y1 = 3.12; y2 = y1 + o.up2; q = D + z; dx = -X + 1.35; c = (dx + 1.1 + X) / 2; lv = X - dx - 2.0; R = X * o.pitch
+    hbody(m, -X, X, -D, z, .45, y1, o.lo, f=[(dx, .45, 1.0, 2.15, 'D'), (c, .5, lv, 2.05, 's')], b=[(-X + 1.6, 1.2, 1.2, .9, 'g'), (X - 1.7, .9, 1.7, 1.2, 's')], l=[(2.2, 1.0, .5, 1.4), (q * .55, 1.4, .7, .7, 'g'), (q - 1.5, 1.2, 1.2, 1, 'g')], r=[(1.9, 1.0, 1.7, 1.2, 's'), (q - 2.2, 1.0, 1.7, 1.2, 's')])
+    hbody(m, -X, X, -D, z, y1, y2, o.up, f=[(-X * .48, y1 + .22, X * .72, 1.95, 's'), (X * .48, y1 + .22, X * .72, 1.95, 's')], b=[(-1.6, 4.05, 1.2, 1.1, 'h'), (1.7, 4.05, 1.2, 1.1, 'h')], l=[(2.0, 4.05, 1.2, 1.1, 'h'), (q - 2.4, 4.2, .7, .9, 'h')], r=[(2.4, 4.05, 1.7, 1.1, 'sr'), (q - 2.0, 4.05, 1.2, 1.1, 'h')]); belt(m, -X, X, -D, z, y1, 'lr'); S.base(m, -X, X, -D, z)
+    f = F(m, 'f', z); hroof(m, -X, X, -D, z, y2, R, o, 'gable' if o.form != 'hip' else 'hip', 'z', .55, .75); hbalc(m, z, -X, X if o.full else X * .25, y1 + .12, o, 1.2, .6 if o.k in (1, 4) else 0)
+    if o.form != 'hip' and m.lod < 2: [f.box(a - .035, a + .035, y2 + R * .38, y2 + R * .38 + .62, 0, .04, 'METAL', BRZ) for a in ((-.18, 0, .18) if o.k & 1 else (0,))]; f.box(-.30, .30, y2 + R * .38 - .03, y2 + R * .38 + .03, .0, .05, 'METAL', BRZ)
+    m.lod < 2 and [m.bx(s * X - (.10 if s > 0 else 0), s * X + (.10 if s < 0 else 0), -.5, y1 - .04, z, z + 1.2, *o.lo, 'bu') for s in ((-1, 1) if o.wing else (-1,))]; hporch(m, dx + .1, z, SimpleNamespace(**{**vars(o), 'porch': 'n' if o.full or X * .25 > dx + 1 else 'p'}), 2.0, 1.15)
+    if o.slat: S.slats(f, dx + .74, dx + 1.10, .45, y1 - .1, .12, .12, .045, HWOOD)
+    works(m, -X, X, z, D - 1.2, y2 - .3, o); f.bracket(X - .4, y2 - .3); o.k in (0, 5) and S.antenna(m, 0, y2 + R - .2, -D + 2.5); centred(m, -X, X, D); m.boxes = [(0, (z - D) / 2, X, q / 2, -2.5, y2 + .8)]
+family('hohs2', hs2, 'low', 'hs,house,small', dict(HS, W=7.6, D=10.4, form='gable', pitch=.46, skin='tbt', full=1, wing=1, slat=0),
+    dict(), dict(mir=1, skin='bpd', c1=IVO2, c2=IVO, bal='a', slat=1, wing=0), dict(form='hip', rk='tile', rc=HSL2, skin='tpt', bal='r', c2=IVO3, wing=0), dict(mir=1, W=8.6, D=9.4, full=0, skin='bbt', bal='a', c1=IVO3, c2=IVO3), dict(W=7.0, skin='dbd', slat=1, pitch=.62, c2=IVO), dict(mir=1, W=8.2, skin='tbt', c2=IVO2, rk='tile', bal='r', pitch=.50))
+
+def hs3(m, o): # about 1995: two wings, entrance in the corner between them under the balcony, box window in the front gable
+    hopt(o); X = o.W / 2; D = o.D; ww = o.wing; z = -.5; zm = -2.5; y1 = 3.12; y2 = y1 + o.up2; a = -X + ww / 2; w1 = -X + ww; q = D + zm; dx = w1 + 1.0; c = (dx + .8 + X) / 2; lv = X - dx - 1.4
+    hbody(m, -X, X, -D, zm, .45, y1, o.lo, f=[(dx, .45, 1.0, 2.15, 'D'), (c, .5, lv, 2.05, 's')], b=[(-X + 1.8, 1.2, 1.2, .9, 'g'), (.2, 1.4, .7, .7, 'g'), (X - 1.8, .5, 1.7, 2.0, 's')], r=[(1.8, 1.0, 1.7, 1.2, 's'), (q - 1.6, 1.3, 1.2, .9, 'g')], l=[(q - 1.5, 1.3, 1.2, .9, 'g')])
+    hbody(m, -X, X, -D, zm, y1, y2, o.up, f=[(c - .3, y1 + .22, lv, 1.95, 's')], b=[(-X + 1.8, 4.05, 1.7, 1.1, 'sr'), (X - 1.8, 4.05, 1.2, 1.1, 'h')], r=[(1.9, 4.05, 1.2, 1.1, 'h'), (q - 1.8, 4.2, .7, .9, 'h')], l=[(q - 1.5, 4.05, 1.2, 1.1, 'h')])
+    G_ = o.ac if o.tower else o.lo; U_ = o.ac if o.tower else o.up; hbody(m, -X, w1, zm - .05, z, .45, y1, G_, f=[] if o.deb else [(a, .9, ww - 1.6, 1.6, 's')], l=[(1.2, 1.0, .5, 1.4)], sides='flr'); hbody(m, -X, w1, zm - .05, z, y1, y2, U_, f=[(a, y1 + .75, ww - 1.6, 1.35, 'sr')], l=[(1.2, 4.05, .5, 1.1)], sides='flr'); S.base(m, -X, X, -D, zm); S.base(m, -X, w1, zm, z); belt(m, w1, X, -D, zm, y1, 'r'); o.tower or belt(m, -X, w1, zm, z, y1, 'fl')
+    g = ww / 2 * o.pitch; B = q / 2; hroof(m, -X, X, -D, zm, y2, B * o.pitch, o, o.form); hroof(m, -X, w1, -D / 2 - .5, z, y2, g, o, 'hip' if o.form == 'hip' else 'gable', 'z', .5, .45, U_); o.deb and debay(m, a, z, .9, ww - 1.6, 1.5, o, o.lo)
+    hbalc(m, zm, w1 + .02, X - (0 if o.k & 1 else .9), y1 + .12, o, 1.35, .6 if o.k == 2 else 0, 'r'); hporch(m, dx + .1, zm, SimpleNamespace(**{**vars(o), 'porch': 'n'}), 2.0, 1.4); m.lod < 2 and m.bx(X - 1.1, X - .98, -.4, y1, zm + 1.2, zm + 1.32, 'METAL', BRZ, 0, 'ud')
+    o.pv and hpv(m, 0, X - 1.2, zm - B, y2 + B * o.pitch, o.pitch, 4, 1.8); works(m, -X, X, zm, D - 2.4, y2 - .3, SimpleNamespace(k=1)); F(m, 'f', z).bracket(-X + .4, y2 - .4); centred(m, -X, X, D); m.boxes = [(0, (zm - D) / 2, X, q / 2, -2.5, y2 + .8), (a, (zm + z) / 2, ww / 2, (z - zm) / 2, -2.5, y2 + .8)]
+family('hohs3', hs3, 'low', 'hs,house', dict(HS, W=10.2, D=9.8, wing=3.9, form='gable', pitch=.50, deb=1, tower=0),
+    dict(), dict(mir=1, form='hip', skin='tbt', c2=IVO3, deb=0, bal='a'), dict(tower=1, skin='ppt', c1=IVO, deb=0, W=9.6), dict(mir=1, rk='tile', rc=HSL2, skin='bbt', c1=IVO2, c2=IVO2, form='hip'), dict(tower=1, skin='bbd', c1=IVO3, c2=IVO3, pv=1, deb=0, W=11.0, tag=',large'), dict(mir=1, wing=4.4, W=11.2, skin='tpt', rk='tile', c2=IVO, bal='r', pitch=.56, tag=',large'))
+
+def hs4(m, o): # one storey under a broad roof: gabled or hipped entrance bay, wide glass doors on a veranda of boards
+    hopt(o); X = o.W / 2; D = o.D; z = -1.5; h = 3.05; q = D + z; ww = o.wing; a = -X + 1.0 + ww / 2; w0, w1 = a - ww / 2, a + ww / 2; v0, v1 = w1 + .5, X - .4; n = 2; w = (v1 - v0) / n; B = q / 2
+    hbody(m, -X, X, -D, z, .45, h, o.lo, f=[(v0 + w * (k + .5), .5, w - .6, 2.05, 's' if k or not o.k & 1 else '') for k in range(n)], b=[(-X + 1.8, 1.2, 1.7, 1.1, 's'), (-1.0, 1.4, .7, .7, 'g'), (1.6, .5, .9, 2.0, 'D'), (X - 1.8, 1.2, 1.7, 1.1, 's')], l=[(1.8, 1.2, 1.2, 1.1, 's'), (q - 2, 1.3, 1.2, .9, 'g')], r=[(2, 1.0, 1.7, 1.3, 's'), (q - 2, 1.2, 1.7, 1.1, 's')]); S.base(m, -X, X, -D, z)
+    hbody(m, w0, w1, z - .05, z + .75, .45, h, o.ac, f=[(a, .45, 1.2, 2.15, 'D'), (a + 1.02, .7, .3, 1.7, 'n')], sides='flr'); S.base(m, w0, w1, z - .05, z + .75); hroof(m, -X, X, -D, z, h, B * o.pitch, o, o.form, 'x', .85, .55); hroof(m, w0, w1, z - 2.2, z + .75, h, ww / 2 * o.pitch, o, 'gable', 'z', .4, .7, o.up); S.step(m, a - 1.0, a + 1.0, 0, (.15, .30), z + .75, FLOOR); F(m, 'f', z + .75).lamp(a - .95, 2.05)
+    m.bx(v0 - .2, v1 + .2, .30, .42, z, z + 1.05, 'WOOD', HWOOD, 0, 'b'); m.lod == 0 and ([m.bx(v0 - .2, v1 + .2, .419, .424, z + k * .13, z + k * .13 + .012, 'WOOD', DBR, 0, 'dlr') for k in range(1, 8)], [m.bx(p - .05, p + .05, -.4, .30, z + .9, z + 1.0, 'WOOD', BRZ, 0, 'ud') for p in lin(v0, v1, 4)], m.bx((v0 + v1) / 2 - .6, (v0 + v1) / 2 + .6, -.4, .18, z + 1.05, z + 1.42, 'STONE', (.62, .60, .56), 1, 'db'))
+    if o.loft and m.lod < 2: y = h + B * o.pitch * .42; hbody(m, 1.2, 3.8, z - B * .95, z - B * .45, y, y + .95, o.up, f=[(2.5, y + .22, 1.7, .6, 'n')], sides='flr'); geya(m, 1.0, 4.0, z - B * 1.02, z - B * .45 + .3, y + 1.28, y + .98, o)
+    o.pv and hpv(m, w1 + .8, X - .8, z - B, h + B * o.pitch, o.pitch, 5, 2.2); works(m, -X, X, z, D - 1.4, 2.7, o); F(m, 'l', -X, z).bracket(F(m, 'l', -X, z).t(.6), 2.8); centred(m, -X, X, D); m.boxes = [(0, (z - D) / 2, X, q / 2, -2.5, h + 1), (a, z + .37, ww / 2, .37, -2.5, h + .4), ((v0 + v1) / 2, z + .52, (v1 - v0) / 2 + .2, .52, -.5, .42)]
+family('hohs4', hs4, 'low', 'hs,house,single', dict(HS, W=12.4, D=9.6, wing=3.2, form='gable', pitch=.42, loft=0, skin='bbt'),
+    dict(), dict(mir=1, form='hip', rk='tile', skin='pbt', c1=IVO3, pitch=.46), dict(skin='pbw', c1=IVO, loft=1, pitch=.50, W=11.6), dict(mir=1, rk='tile', rc=HSL2, form='iri', skin='pbd', c1=IVO2, c2=IVO2, W=13.4, tag=',large'), dict(skin='dbw', c2=IVO, pv=1, pitch=.36), dict(mir=1, form='hip', skin='bbd', c1=IVO, W=11.2, D=9.0))
+
+def hs5(m, o): # about 2012: plain cube under a single slope, dark or cedar entrance bay with upright slats, narrow windows, balcony cut into a corner
+    hopt(o); X = o.W / 2; D = o.D; z = -1.1; y1 = 3.12; y2 = y1 + o.up2; q = D + z; e1 = -X + o.bay; dx = -X + o.bay * .42; c = (e1 + X) / 2; lv = X - e1 - 1.3; o.sh, o.ed = o.rc, ('METAL', BRZ); b = o.bay
+    hbody(m, e1, X, -D, z, .45, y1, o.lo, f=[(c, .5, lv, 2.05, 's')], b=[(X - 1.7, .9, 1.7, 1.2, 's'), (e1 + .9, 1.4, .7, .7, 'g')], r=[(1.9, 1.7, 1.7, .6), (q - 2, 1.2, 1.2, 1.1, 's')], sides='fbr'); hbody(m, e1, X, -D, z, y1, y2, o.up, f=[(c, y1 + .22, lv, 1.95, 's')], b=[(X - 1.8, 4.1, 1.2, 1.1, 'h'), (e1 + 1, 4.1, .7, .9)], r=[(1.6, 3.8, .5, 1.4), (2.5, 3.8, .5, 1.4), (q - 2, 4.1, 1.2, 1.1, 'h')], sides='fbr')
+    hbody(m, -X, e1, -D, z + .25, .45, y2, o.ac, f=[(dx, .45, 1.0, 2.15, 'D')] + [(-X + b * p, y1 + .7, .5, 1.3, 'n') for p in ((.3, .7) if o.k & 1 else (.5,))], l=[(2, 3.8, .5, 1.4), (q * .6, 1.4, .7, .7, 'g'), (q - 1.6, 4.1, 1.2, 1, 'h')], b=[(-X + b / 2, 4.1, .7, .9)]); m.lod < 2 and (m.poly([(e1, .45, z), (e1, .45, z + .25), (e1, y2, z + .25), (e1, y2, z)][::-1], *o.ac), belt(m, e1, X, -D, z, y1, 'fr')); S.base(m, -X, X, -D, z)
+    prof = [(0, 0), (1, o.rise)] if o.ro == 'back' else [(0, o.rise), (1, 0)] if o.ro == 'front' else [(0, 0), (.62, o.rise), (.62001, o.rise * .55), (1, 0)]
+    i = len(m.f); croof(m, -X, X, -D, z, y2, prof if o.ro != 'split' else [(0, 0), (.5, o.rise), (1, .0)], o.up, o, 'x' if o.ro != 'side' else 'z', .55, .35, .16, ('METAL', o.rc) if o.metal else None); m.poly([(-X, y2 + .001, z + .25), (e1, y2 + .001, z + .25), (e1, y2 + .001, z), (-X, y2 + .001, z)], 'METAL', BRZ)
+    f = F(m, 'f', z); hbalc(m, z, e1 + .02, X, y1 + .12, o, 1.0, 0, 'r'); hporch(m, dx + .15, z + .25, o, min(2.0, b - .2), .85); o.slat and S.slats(F(m, 'f', z + .25), dx + .72, -X + b - .06, .45, y2 - .25, .11, .13, .045, HWOOD)
+    if o.pv: n = 6; k = -o.rise / q; ya = lambda t: y2 + .16 + (o.rise * t / q if o.ro == 'back' else o.rise * (1 - t / q)); m.w = 2; S.solar(m, -X + .6, X - .6, z - q + .8, ya(q - .8) + .04, z - .8, ya(.8) + .04, n) if o.ro == 'back' else None; m.w = 1
+    works(m, -X, X, z, D - 1.0, y2 - .3, o); F(m, 'r', X, z).bracket(F(m, 'r', X, z).t(.4), y2 - .4); centred(m, -X, X, D); m.boxes = [(0, (z - D) / 2, X, q / 2, -2.5, y2 + .6)]
+family('hohs5', hs5, 'low', 'hs,house,small,late', dict(HS, W=8.4, D=8.9, bay=2.9, ro='back', rise=1.25, skin='ppd', c1=IVO3, c2=IVO3, slat=1, porch='p', metal=1, rc=(.095, .088, .084)),
+    dict(pv=1), dict(mir=1, ro='front', skin='bbw', c1=IVO, c2=IVO, slat=0, rise=1.0), dict(ro='split', W=9.0, skin='ppt', metal=0, rise=1.5, porch='f', slat=0, c1=IVO, c2=IVO), dict(mir=1, W=7.8, bay=2.6, skin='dpd', bal='a', c2=IVO), dict(ro='front', skin='tpw', bal='r', slat=0, W=9.2, bay=3.2, c2=IVO2, rise=1.1), dict(mir=1, ro='split', skin='bbd', c1=IVO2, c2=IVO2, metal=0, rise=1.7, W=8.8))
+
+def hs6(m, o): # two generations under one roof: two front doors side by side, long balcony, two small gables over the front
+    hopt(o); X = o.W / 2; D = o.D; z = -1.2; y1 = 3.12; y2 = y1 + o.up2; q = D + z; B = q / 2; s1 = X * .62
+    hbody(m, -X, X, -D, z, .45, y1, o.lo, f=[(-1.35, .45, 1.0, 2.15, 'D'), (1.35, .45, 1.0, 2.15, 'D'), (-s1, .5, 2.6, 2.05, 's'), (s1, .5, 2.6, 2.05, 's')], b=[(p, 1.2, 1.2, 1, 'g') for p in (-X + 1.8, -1.2, 1.2)] + [(X - 2, .9, 1.7, 1.2, 's')], l=[(2, 1, 1.7, 1.2, 's'), (q - 2, 1.3, .7, .7, 'g')], r=[(2, 1, 1.7, 1.2, 's'), (q - 2, 1.3, .7, .7, 'g')])
+    hbody(m, -X, X, -D, z, y1, y2, o.up, f=[(-s1, y1 + .22, 2.6, 1.95, 's'), (0, y1 + .9, 1.7, 1.2, 's'), (s1, y1 + .22, 2.6, 1.95, 's')], b=[(p, 4.05, 1.2, 1.1, 'h') for p in (-X + 2, 0, X - 2)], l=[(2.2, 4.05, 1.2, 1.1, 'h'), (q - 2, 4.05, 1.2, 1.1, 'h')], r=[(2.2, 4.05, 1.2, 1.1, 'h'), (q - 2, 4.05, 1.2, 1.1, 'h')]); belt(m, -X, X, -D, z, y1); S.base(m, -X, X, -D, z)
+    hroof(m, -X, X, -D, z, y2, B * o.pitch, o, o.form); o.gab and [hroof(m, p - 1.9, p + 1.9, z - 2.6, z + .02, y2, 1.9 * o.pitch, o, 'gable', 'z', .4, .5) for p in ((-s1, s1) if o.gab > 1 else (s1,))]
+    if o.long: hbalc(m, z, -X, X, y1 + .12, o, 1.1, .35)
+    else: [hbalc(m, z, *((p - 1.6, p + 1.6)), y1 + .12, o, 1.05, .6 if p > 0 else 0) for p in (-s1, s1)]
+    n = SimpleNamespace(**{**vars(o), 'porch': 'n' if o.long else 'p'}); hporch(m, 0, z, n, 4.2, 1.1); F(m, 'f', z).lamp(-.55, 2.05, real=None); m.lod < 2 and m.bx(-.06, .06, .3, 2.68, z, z + .95, *o.ac, 'bd')
+    works(m, -X, X, z, D - 1.1, y2 - .3, o); F(m, 'f', z).bracket(-X + .4, y2 - .4); o.k in (0, 3) and S.antenna(m, 1, y2 + B * o.pitch - .3, z - B); centred(m, -X, X, D); m.boxes = [(0, (z - D) / 2, X, q / 2, -2.5, y2 + .8)]
+family('hohs6', hs6, 'low', 'hs,house,large', dict(HS, W=12.8, D=9.4, form='hip', pitch=.46, gab=0, long=0),
+    dict(), dict(mir=1, form='gable', gab=2, skin='tbt', c2=IVO3), dict(rk='tile', rc=HSL2, long=1, skin='ppt', c1=IVO2, bal='a'), dict(mir=1, form='gable', gab=1, skin='bbd', bal='a', c1=IVO3, c2=IVO3, W=12.0), dict(rk='tile', form='iri', skin='tpt', c2=IVO, bal='r', W=13.4, pitch=.54), dict(mir=1, form='gable', long=1, skin='bbt', c1=IVO, c2=IVO2, W=12.0, D=9.0))
+
 # ============================================================ 5) plots. Pieces of a run lie along x from -1 to 1 (2 m) or -2 to 2 (4 m) and join end to end; gates are pieces of the same run, pillars stand on its joints
 def part(name, make, tags, hx, hz, boxes=None, breaks=0, lim=(2400, 290), **k):
     def f(m, o): make(m, m.lod); m.hx, m.hz = hx, hz; m.boxes = boxes
@@ -500,20 +508,29 @@ def part(name, make, tags, hx, hz, boxes=None, breaks=0, lim=(2400, 290), **k):
 IRONG, RB, CDR, GREY = (.030, .034, .032), (.40, .33, .22), (.36, .215, .115), (.52, .52, .49)
 def pillar(m, x, z, w, h, mat, col, par, cap, over=.05, peak=.10): # with a cap that runs up to a point
     m.bx(x - w, x + w, -.6, h, z - w, z + w, mat, col, par, 'ud'); c = w + over; m.bx(x - c, x + c, h, h + .08, z - c, z + c, *cap); T = (x, h + .08 + peak, z); q = [(x - c, h + .08, z + c), (x + c, h + .08, z + c), (x + c, h + .08, z - c), (x - c, h + .08, z - c)]; [m.poly([q[k], q[(k + 1) % 4], T], *cap) for k in range(4)]
-LIME = ('SIDING', STONEC, 6)
-def brun(m, a0, a1): m.bx(a0, a1, -.6, .16, -.15, .15, 'SIDING', tuple(c * .86 for c in BK), 5, 'd'); m.bx(a0, a1, .16, .92, -.11, .11, 'SIDING', BK, 5, 'ud'); m.bx(a0, a1, .92, .99, -.16, .16, *LIME)
-def brwall(m, l): brun(m, -1, 1)
-def brpillar(m, l): pillar(m, 0, 0, .20, 1.22, 'SIDING', BK2, 5, LIME)
-def brgate(m, l): # iron garden gate between two pillars
-    [pillar(m, s * .80, 0, .20, 1.22, 'SIDING', BK2, 5, LIME) for s in (-1, 1)]; [m.bx(-.57, .57, y, y + .035, -.018, .018, 'METAL', IRONG) for y in (.14, .84)]; n = 9 if l == 0 else 5
-    for k in range(n): x = -.555 + 1.11 * k / (n - 1); t = 1.0 + .12 * sin(pi * k / (n - 1)); m.cyl((x, .08, 0), (x, t, 0), .011, .011, 5 if l == 0 else 3, 'METAL', IRONG); l == 0 and m.cyl((x, t, 0), (x, t + .07, 0), .020, .002, 5, 'METAL', IRONG)
-    l == 0 and (m.box((.50, .72, .03), (.05, .07, .02), 'METAL', IRONG), [m.box((-.585, y, 0), (.03, .02, .02), 'METAL', IRONG) for y in (.25, .80)])
 def letter(m, l, col, H, wood=None, roof=None): # letter box on a post
     w = wood or ('METAL', IRONG); m.bx(-.035, .035, -.4, H, -.035, .035, *w, 0, 'ud'); m.bx(-.14, .14, H, H + .30, -.19, .19, *(wood or ('METAL', col))); f = F(m, 'f', .19); f.box(-.10, .10, H + .20, H + .23, 0, .012, 'METAL', (.012, .012, .013)); l == 0 and f.box(-.07, .07, H + .06, H + .12, 0, .010, 'METAL', (.62, .48, .22))
     for k in (1, -1): m.poly([(k * .19, H + .285, .24), (k * .19, H + .285, -.24), (0, H + .40, -.24), (0, H + .40, .24)][::k], *(roof or ('METAL', col))); m.poly([(k * .19, H + .27, .24), (k * .19, H + .27, -.24), (0, H + .385, -.24), (0, H + .385, .24)][::-k], *(roof or ('METAL', col)))
     [m.poly([(-.14 * k, H + .299, z), (.14 * k, H + .299, z), (0, H + .37, z)], *(wood or ('METAL', col))) for z, k in ((.188, 1), (-.188, -1))]
-part('brwall', brwall, 'br,wall,run2', 1, .16); part('brpillar', brpillar, 'br,pillar', .25, .25); part('brgate', brgate, 'br,gate,run2', 1.05, .25, [(-.8, 0, .2, .2, -.5, 1.3), (.8, 0, .2, .2, -.5, 1.3), (0, 0, .6, .05, 0, 1.1)])
-part('brletter', lambda m, l: letter(m, l, (.020, .045, .032), .86), 'br,letter', .2, .25, breaks=5)
+BLK, HAL = (.60, .565, .505), (.115, .092, .076)
+def hswall(m, l): # two courses of split block under a low fence of bronze aluminium
+    m.bx(-1, 1, -.7, .42, -.07, .07, 'CONCRETE', BLK, 0, 'dlr'); m.bx(-1, 1, .42, .47, -.09, .09, 'CONCRETE', tuple(c * .85 for c in BLK), 0, 'lr'); m.bx(-1, 1, .98, 1.02, -.025, .025, 'METAL', HAL, 0, 'lr'); m.bx(-1, 1, .54, .57, -.02, .02, 'METAL', HAL, 0, 'lr'); n = 16 if l == 0 else 5
+    for k in range(n): x = -1 + 2 * (k + .5) / n; m.bx(x - .014 * (1 if l == 0 else 2), x + .014 * (1 if l == 0 else 2), .50, .98, -.012, .012, 'METAL', HAL, 0, 'ud')
+    m.bx(-.03, .03, .42, 1.0, -.03, .03, 'METAL', HAL, 0, 'ud'); l == 0 and [m.bx(-1, 1, .195, .205, s * .0705 - .001, s * .0705 + .001, 'CONCRETE', tuple(c * .5 for c in BLK), 0, 'lrud') for s in (-1, 1)]
+def hspost(m, l): # gate post of brown tiles with a letter slot, bell, name plate and lamp, a shrub at its foot
+    m.bx(-.55, .55, -.6, 1.45, -.11, .11, 'SIDING', TILE, 5, 'd'); m.bx(-.58, .58, 1.45, 1.50, -.14, .14, 'CONCRETE', BLK); f = F(m, 'f', .11); f.box(-.38, .02, .92, 1.18, 0, .03, 'METAL', (.42, .39, .35)); f.box(-.34, -.02, 1.11, 1.13, .03, .036, 'METAL', DBR); f.box(.16, .42, 1.02, 1.18, 0, .025, 'STONE', (.82, .80, .76), 1); f.box(.24, .34, .80, .95, 0, .03, 'METAL', (.5, .48, .45)); f.box(.10, .46, 1.29, 1.33, 0, .09, 'METAL', BRZ); f.box(.13, .43, 1.275, 1.29, .02, .08, 'EMISSIVE', GOLD, 70); m.lights = [(.28, 1.15, .45, 8, 5.2, 2.4, 6, .10)]
+    S.leaves(m, (-.25, .18, .36), (.34, .26, .22), 26, .10, (.36, .46, .25), 3)
+def hscarport(m, l): S.carport(m); m.lights = []; m.f = [(f[0], f[1], HAL if f[2] == (.42, .42, .42) else f[2]) + tuple(f[3:]) for f in m.f]
+def hsdrive(m, l): # 3 x 5 m of cast concrete, parted by joints with grass
+    for k in range(3): m.bx(-1.42, 1.42, -.45, .045, -2.45 + k * 1.66, -.86 + k * 1.66, 'CONCRETE', (.50, .475, .435), 0, 'd')
+def hsveg(m, l): # kitchen garden: three beds with leeks, cabbages and beans on canes
+    r = random.Random(5); m.bx(-1.8, 1.8, -.3, .05, -1.3, 1.3, 'SOIL' if 'SOIL' in MAT else 'BARK', (.30, .22, .16), 0, 'd')
+    for k, x in enumerate((-1.2, 0, 1.2)):
+        m.bx(x - .42, x + .42, .05, .16, -1.2, 1.2, 'BARK', (.26, .185, .13), 0, 'd')
+        if k == 0: [S.leaves(m, (x + (.18 if i & 1 else -.18), .27, -1.0 + i * .29), (.17, .13, .17), 7, .10, (.44, .56, .34), i) for i in range(8 if l == 0 else 4)]
+        if k == 1: [m.poly([(x + e - .02, .14, z), (x + e + .02, .14, z), (x + e + d, .62, z + d)], 'LEAF', (.26, .40, .22)) for z in lin(-1.1, 1.1, 14 if l == 0 else 6) for e in (-.2, .15) for d in (-.10, .02, .12)]
+        if k == 2: [m.cyl((x + s * .34, .1, z), (x - s * .04, 1.75, z), .010, .010, 4, 'WOOD', (.52, .44, .24)) for z in lin(-1.0, 1.0, 5) for s in (-1, 1)]; m.cyl((x, 1.68, -1.1), (x, 1.68, 1.1), .010, .010, 4, 'WOOD', (.52, .44, .24)); [S.leaves(m, (x, .85, z), (.20, .55, .18), 16, .10, (.32, .46, .22), int(z * 9) + 40) for z in (-.8, 0, .8)]
+part('hswall', hswall, 'hs,wall,run2', 1, .10); part('hspost', hspost, 'hs,pillar', .6, .5, [(0, 0, .55, .12, -.5, 1.5)]); part('hscarport', hscarport, 'hs,garden,carport', 1.5, 2.6, [(-1.36, -1.7, .07, .07, -.4, 2.3), (-1.36, 1.7, .07, .07, -.4, 2.3)]); part('hsdrive', hsdrive, 'hs,garden,drive', 1.45, 2.5, []); part('hsveg', hsveg, 'hs,garden,beds', 1.8, 1.3, [])
 
 def jpwall(m, l): T.tilewall(m, l, fr('f', 0), -1, 1, 1.55, PLA)
 def jpgate(m, l): # roofed gate with two barred leaves in a piece of the plaster wall
@@ -584,7 +601,7 @@ def fabench(m, l): # garden bench of oak
     c = (.33, .245, .165); [m.bx(-.75, .75, .43, .47, z - .055, z + .055, 'WOOD', c) for z in (-.14, -.01, .12)]; [m.bx(-.75, .75, y, y + .10, -.27, -.235, 'WOOD', c) for y in (.60, .76)]
     for x in (-.62, .62): m.bx(x - .035, x + .035, -.1, .43, .08, .15, 'WOOD', c, 0, 'd'); m.bx(x - .035, x + .035, -.1, .88, -.315, -.27, 'WOOD', c, 0, 'd'); m.bx(x - .035, x + .035, .36, .43, -.27, .08, 'WOOD', c, 0, 'fb'); l == 0 and (m.bx(x - .035, x + .035, .62, .66, -.27, .17, 'WOOD', c), m.bx(x - .03, x + .03, .47, .62, .09, .14, 'WOOD', c, 0, 'ud'))
 part('fafence', fafence, 'fa,fence,run2', 1, .09, breaks=9); part('fagate', fagate, 'fa,gate,run4', 2, .09, [(-1.85, 0, .1, .1, -.5, 1.4), (1.85, 0, .1, .1, -.5, 1.4), (0, 0, 1.75, .05, .1, 1.3)], breaks=10); part('falogs', falogs, 'fa,garden,logs', 1.35, .66, [(0, 0, 1.2, .4, -.2, 1.7)]); part('fabarrow', fabarrow, 'fa,garden,barrow', .35, .9, breaks=4)
-part('fabench', fabench, 'fa,br,garden,bench', .75, .32, [(0, -.05, .75, .25, 0, .8)], 6); part('faletter', lambda m, l: letter(m, l, FT2, .90, ('WOOD', FT2), ('KAWARA', T1)), 'fa,letter', .2, .25, breaks=5)
+part('fabench', fabench, 'fa,hs,garden,bench', .75, .32, [(0, -.05, .75, .25, 0, .8)], 6); part('faletter', lambda m, l: letter(m, l, FT2, .90, ('WOOD', FT2), ('KAWARA', T1)), 'fa,letter', .2, .25, breaks=5)
 
 def hedge(m, l): # clipped, 1.25 m high; the leaves of one piece reach into the next
     c = (.25, .34, .18); S.hedge(m, -1, 1, -.32, .32, -.3, 1.25, c, 720, .20, 9); m.f = [f if k > 4 else (f[0], f[1], tuple(q * .84 for q in c)) + tuple(f[3:]) for k, f in enumerate(m.f)]
@@ -598,7 +615,8 @@ def pole(m, l): # tarred wooden pole. Cables along z hang at the points of sbpol
     S.insulator(m, 0, 9.90, .17, 0); [m.bx(-.13, .13, y - .04, y + .04, .09, .165, 'WOOD', a) for y in (7.1, 6.7)]
     m.tube([(0, 4.85, .13), (0, 5.15, .42), (0, 5.12, .80)], .02, 6 if l == 0 else 4, 'GALV'); m.cyl((0, 5.14, .80), (0, 4.98, .80), .05, .21, 12 if l == 0 else 6, 'METAL', (.10, .15, .13)); m.cyl((0, 5.01, .80), (0, 4.90, .80), .055, .035, 8 if l == 0 else 5, 'EMISSIVE', GOLD, 80); m.lights = [(0, 4.82, .80, 17, 10.5, 4.6, 13, .2)]
     if l == 0: [m.cyl((0, 2.6 + k * .45, 0), ((.28 if k & 1 else -.28), 2.6 + k * .45, 0), .012, .012, 5, 'GALV') for k in range(9)]; [m.cyl((0, y, 0), (0, y + .05, 0), .169 - y * .0057, .169 - y * .0057, 12, 'GALV') for y in (3.6, 6.3)]
-part('hedge', hedge, 'br,vi,fa,jp,hedge,run2', 1, .34); part('table', table, 'br,vi,garden,table', 1.15, 1.15, breaks=5); part('pole', pole, 'jp,fa,pole', 1.05, 1.0, [(0, 0, .17, .17, -.6, 9.8)])
+part('hedge', hedge, 'hs,vi,fa,jp,hedge,run2', 1, .34); part('table', table, 'hs,vi,garden,table', 1.15, 1.15, breaks=5); part('pole', pole, 'jp,fa,pole', 1.05, 1.0, [(0, 0, .17, .17, -.6, 9.8)])
 
 
 done()
+if os.environ.get('BLEND'): blend(os.environ['BLEND'])
