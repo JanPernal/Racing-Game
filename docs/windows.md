@@ -37,7 +37,7 @@ Start: 2.5 s (4.5 s with Streamline), the first one about 3 s longer because the
 
 The short way: double-click `Build for Windows.cmd`. It runs `tools/windows/build.ps1`, which fetches what is missing into `build/tools` after a question (exact versions, SHA-256 checked), builds into `build/windows` and offers to start the game. `-Yes` (put it first) asks nothing, `-Test` runs the tests, `-Dlss` adds NVIDIA's kit. CMake, Ninja and Python are taken from the PC if new enough; the compiler never is, because another version may round differently and the baked light then no longer fits. To move to a newer tool, change its address, checksum and size at the top of that file.
 
-Tested on the Mac only, with PowerShell 7 and stand-ins for the Windows programs: downloads that fail or are damaged, "no", a full build, a second one, a moved folder, tools already there, a mistake in the code. **Never run on Windows itself**, so not with PowerShell 5.1, the real tools or the real DLSS kit. The whole Windows program was compiled and linked on the Mac on 2026-12-25 with the same compiler version.
+GitHub runs it on two of its Windows machines (`.github/workflows/windows.yml`) after each push that touches the game, once with none of the tools and once with CMake, Ninja and Python already there: download, build, the four tests, and a second run. Both passed on 2026-12-25 (Windows Server 2025, PowerShell 5.1). On the Mac, with stand-ins for the Windows programs: downloads that fail or are damaged, "no", a moved folder, a mistake in the code. **Not tested:** the questions on a real PC, `-Dlss` with the real kit, Windows 10 and 11 themselves, and the picture, because GitHub's machines have no graphics card.
 
 By hand:
 
