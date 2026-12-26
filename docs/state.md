@@ -14,7 +14,7 @@ The app is self-contained and runs from any drive. Only the settings (a small te
 Default controls: the table in [README](../README.md). `src/controls.*` holds them: the window code of each system only reports codes (`Devices::key`, `set`, `stick`, `move`), and `Devices::read` turns them into `Input` with the player's bindings and dead zones. Menu navigation is fixed.
 F9 shows debug views. The Mac reads every controller through Game Controller and shakes it through Core Haptics; Windows uses XInput for Xbox and Raw Input with `readSony` for PlayStation controllers (no vibration there).
 Steering wheels: `Wheeling` in `controls.*` learns which axis is what (`wheel_axis.*` in the settings file, `--ui wheel` shows the screen); the window code delivers raw axes, IOKit HID on the Mac, DirectInput 8 on Windows. Force comes from `Car::align` (the pull of the front tyres). On the Mac only the older Logitech wheels take force commands.
-The title screen offers Shuto Circuit (3 laps), Bayshore Expressway (1 lap), free roam, the garage (7 cars, 8 paints, 8 colours of underglow), the map and settings.
+The title screen offers Shuto Circuit (3 laps), Bayshore Expressway (1 lap), free roam, the garage (10 cars, 9 paints, 8 colours of underglow; `CarType::paint` is the colour a car is put in when it is chosen, `Game::wore` the one to go back to), the map and settings.
 
 ## Layout
 
@@ -161,7 +161,7 @@ DirectX 12 with ray tracing, the same picture as here, and a basic version on Di
 - `visRaw` is 8-bit unsigned: 0 marks "no occlusion sample", values are stored as `ao * .9 + .1`.
 - Skipping work on every second pixel saves almost nothing by itself: the idle threads wait for their neighbours in the SIMD group. Run the two halves of the chessboard as separate, packed dispatches (`chess()` in `4_light.metal`, `dispatchHalves`).
 - The same program measured seven times in a row gave 4.5 to 9.3 ms for one pass (heat, other programs). To judge a change, switch it on and off from frame to frame inside one run.
-- The stored light (`assets/baked/world.nsl`) belongs to a fingerprint of the mesh, index order included. Reorder anything and the game falls back to rougher light, saying "no baked light for this world".
+- The stored light (`assets/baked/world.nsl`) belongs to a fingerprint of the mesh, index order included. The cars are loaded last and do not count (`Scene::fixedV`, `fixedI`). Reorder anything else and the game falls back to rougher light, saying "no baked light for this world".
 - More early-outs in the light loop made it slower (SIMD divergence).
 - The MacBook Air throttles: the same frame went from 17 to 29 ms after a few minutes of benchmarks. Test with a long `--pace`.
 
@@ -185,6 +185,16 @@ One number: `project(NeonShuto VERSION ...)` in `CMakeLists.txt`. The menus (`Ga
 To release, with the owner's yes: raise that number, write a section `## <version>, <date>` in `CHANGELOG.md`, push, start the workflow "Release" by hand once and try its two zips, then push the tag `v<version>`. The workflow builds both downloads, tests them and publishes them with that section as text. Their names never change, so the links in the README (`releases/latest/download/...`) always lead to the newest. A release marked as a pre-release would not count as the latest there.
 
 Reports: `Game::report()` builds the link to the form `.github/ISSUE_TEMPLATE/bug.yml`; its parameters are the ids of the fields (`version`, `system`, `place`), so keep them the same. The window code opens `Game::link`. `docs/images/social.jpg` is the picture for shared links; it only counts once it is uploaded in the settings of the repository on GitHub.
+
+## Status, 2026-12-26, night (three cars, not released)
+
+- New: SHIROGANE (saloon), HAYATE 1.7 (hatchback) and TSUBAME C (seven-seater), `tools/cars/{saloon,hatch,van}.py`. Their shapes were fitted to photographs of real cars from the side, front and rear; badges, names and grille bars are our own. HAYATE and TSUBAME are as quick as the MIKAZUKI RS (0 to 100 in 5.0 s). A car can have a colour of its own (`CarType::paint`); Such a car keeps its paint to itself, the others share one (`Settings::choose`, `Settings::worn`, saved as `worn.N`). The race grid stays the first six.
+- Lamps: `BOWL` glows with the lights, so use it for reflectors only and `BRUSHED` for the housing, or the whole lamp turns white by day.
+- `road_arrows` is "on a route" by default. Files of 0.1.0, which have no line `file 2`, are switched over once.
+- Two guard rails 1.9 m apart (motorways) threw a car to and fro when it changed carriageways (issue 1 on GitHub). `collideStatic` now lets the rail give way that the car is steered towards, at most 4 cm a step. `physics_test` covers it.
+- The cars no longer count for the fingerprint of the stored light. The light in `world.nsl` is the old one, only the fingerprint in its header was replaced; a fresh bake differed from it by 2 bytes in size (random samples).
+- Passed: the four tests in both builds, `--check` (0 of 233,199 samples blocked, 0 sudden stops, 540 traffic cars, all ten cars hold the banking), `--soak`, `--pads`, Metal API validation at night.
+- Not tested: how the new cars sound (nobody has listened), Windows on a real PC.
 
 ## Status, 2026-12-26, later (explosions, pedals, portals)
 

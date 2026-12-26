@@ -25,11 +25,12 @@ enum SettingId {
 };
 struct Setting { SettingPage page; const char* key; const char* name; const char* help; std::vector<const char*> options; int value; };
 struct Settings {
-  std::vector<Setting> all; Binds binds; int version = 0;  // version goes up with every change
+  std::vector<Setting> all; Binds binds; int worn[16] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}; /* the paint a car had when it was last left, see choose */ int version = 0;  // version goes up with every change
   Settings();
   int operator[](SettingId i) const { return all[size_t(i)].value; }
   void change(SettingId i, int step);         // moves to the next or previous option, wrapping around
   void set(SettingId i, int value);
+  void choose(int car);                       // another car, with its paint
   void preset(int level);                     // 0 low, 1 medium, 2 high, 3 ultra
   int level() const;                          // the preset that the options come closest to; what is automatic follows it
   bool load(const std::string& path); bool save(const std::string& path) const;

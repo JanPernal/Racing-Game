@@ -8,6 +8,14 @@ Neon Shuto is in **open beta**: everyone can play and test it, and things can st
 
 The version stands under the title on the start screen.
 
+## 0.2.0, not released yet
+
+- Three new cars, modelled in Blender: the SHIROGANE, a stately saloon, and two that look slower than they are, the HAYATE 1.7 (a family hatchback) and the TSUBAME C (a seven-seater). Both keep up with the MIKAZUKI RS.
+- The new cars come in a colour of their own (white, dark blue, white), and there is a ninth paint, dark blue. Every car can be painted in any colour, and the new ones each remember theirs.
+- The guide arrows on the road now show only while you follow a route. "Always" and "off" are still in the settings.
+- Repaired: the garage marks the chosen paint and underglow with a ring, which never showed.
+- Repaired: changing to the other carriageway of a motorway shook the car about between the two guard rails.
+
 ## 0.1.0, 26 December 2026
 
 The first open beta, for Mac and Windows.

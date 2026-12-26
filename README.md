@@ -31,7 +31,7 @@ If it runs slowly, press **G** for the next graphics preset.
 
 - Explore a 7 x 7 km map with about 300 km of roads and railways: city, suburbs, coast, forest, lake, wind farms, a speedway and a mountain drift road.
 - Race on the city circuit or the expressway ring, or drive freely among traffic and trains.
-- Choose from seven cars, in simulation or assisted driving, with a drift setup.
+- Choose from ten cars, in simulation or assisted driving, with a drift setup.
 - Drive by day and night, in sun, rain, storm and fog.
 - Play with the keyboard, an Xbox or PlayStation controller, or a steering wheel and pedals.
 - Watch replays and take pictures in photo mode.

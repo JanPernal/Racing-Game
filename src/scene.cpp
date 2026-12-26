@@ -114,6 +114,7 @@ void Scene::build(const std::string& models) {
   const std::string home = models.substr(0, models.rfind('/')); if (!net.load(home + "/map/map.bin")) exit(1); world.net = &net; world.track = &net.r[size_t(std::max(0, net.find("Shuto Ring")))]; loadModels(models); loadPacks(home + "/packs"); makeProps(); if (const char* e = getenv("NS_SHOW")) showroom(e); else { siteCarParks(); buildWorld(); buildPlaces(); } world.buildGrid(); stress(); cluster(); tile(); worldIndexCount = uint32_t(mesh.i.size());
   auto add = [&](const Mesh& m, uint32_t& f, uint32_t& c) { f = uint32_t(mesh.i.size()); c = uint32_t(m.i.size()); uint32_t o = uint32_t(mesh.v.size()); mesh.v.insert(mesh.v.end(), m.v.begin(), m.v.end()); for (uint32_t k : m.i) mesh.i.push_back(o + k); };
   add(decals, decalFirst, decalCount);
-  loadCars(home); auto one = [&](const Mesh& m, Model& o) { add(m, o.first, o.count); o.firstLow = o.first; o.countLow = o.count; }; one(makeCone(), cone); one(makeDriver(), driver); one(makeHelmet(), helmet); one(makeHands(), hands); one(makeArm(), arm);
+  auto one = [&](const Mesh& m, Model& o) { add(m, o.first, o.count); o.firstLow = o.first; o.countLow = o.count; }; one(makeCone(), cone); one(makeDriver(), driver); one(makeHelmet(), helmet); one(makeHands(), hands); one(makeArm(), arm);
   uint32_t f, c; add(propMesh, f, c); for (auto& p : props) { for (int l = 0; l < p.lods; l++) p.first[l] += f; int l = std::min(1, p.lods - 1); p.model = {p.first[0], p.count[0], p.first[l], p.count[l]}; } propMesh = Mesh();
+  fixedV = mesh.v.size(); fixedI = mesh.i.size(); loadCars(home); // the cars come last: a new one leaves the fingerprint of the world, and with it the baked light, as it was
 }

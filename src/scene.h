@@ -25,7 +25,7 @@ struct CarPark { enum Kind : int { RAMPS, DRUM, DRUMS, ROUND, HALL }; static con
 struct Scene {
   Net net; World world; Mesh mesh, decals; std::vector<Light> lights; std::vector<Cluster> clusters; std::vector<Zone> zones; std::vector<Block> blocks; std::vector<Occluder> occluders; std::vector<Parked> parked;
   std::vector<Prop> props; std::vector<Placed> placed; std::vector<Tile> tiles; std::vector<CarPark> carParks; std::vector<std::array<f2, 3>> lots; // lots: centre, axis, half size of everything built
-  uint32_t worldIndexCount = 0, decalFirst = 0, decalCount = 0; CarModel cars[CAR_TYPES]; Model cone, driver, helmet, hands, arm; f3 towerPos;
+  uint32_t worldIndexCount = 0, decalFirst = 0, decalCount = 0; size_t fixedV = 0, fixedI = 0; /* the mesh without the cars */ CarModel cars[CAR_TYPES]; Model cone, driver, helmet, hands, arm; f3 towerPos;
   struct Crossing { f3 p; int rail; float s; f3 at[2], across[2], face[2], lamp[2][2]; bool closed = false; float down = 0; int arm[2] = {-1, -1}; bool snapped[2] = {false, false}; }; /* arm: its collider */ std::vector<Crossing> levelCrossings; struct Station { int rail; float s; }; std::vector<Station> stations; struct Spinner { int kind; f3 p, axis; float speed; }; std::vector<Spinner> spinners; // props that turn round axis: wind turbines, the big wheel
   void build(const std::string& models);  // everything below, then clusters + instanced and dynamic models appended to one vertex/index buffer
   int prop(const std::string& name) const { for (size_t k = 0; k < props.size(); k++) if (props[k].name == name) return int(k); fprintf(stderr, "no model called %s\n", name.c_str()); exit(1); }

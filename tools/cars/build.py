@@ -1,7 +1,7 @@
 # All cars of the game: python3 tools/cars/build.py [car...] writes assets/cars.nsm and assets/cars.txt (needs numpy; Blender's own Python has it). With names only those are made anew, the others come from build/cars.
 import sys, os, pickle, importlib; from concurrent.futures import ProcessPoolExecutor as Pool
 D = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(D, '..', '..'); sys.path.insert(0, D); from kit import *; from cabin import steering
-CARS = ['gt', 'v10', 'rs', 'v8', 'x9', 'ev', 'kei'] # the order of CARS in src/physics.cpp
+CARS = ['gt', 'v10', 'rs', 'v8', 'x9', 'ev', 'kei', 'saloon', 'hatch', 'van'] # the order of CARS in src/physics.cpp
 def job(a):
     name, k, lod = a; m = importlib.import_module(name); out = [(f'{name}_body_{lod}', pack(m.make(lod), k))]
     if lod < 2: out += [(f'{name}_wheel{r}_{lod}', pack(m.rim(lod, r == 1), k, m.R)) for r in (0, 1)]
