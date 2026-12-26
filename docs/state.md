@@ -43,12 +43,22 @@ The title screen offers Shuto Circuit (3 laps), Bayshore Expressway (1 lap), fre
 
 ## Scans
 
-- `scans/` (380 MB, needed only to rebuild): 30 files from Poly Haven and ambientCG, all CC0: free for commercial use, no credit needed. The game itself needs only `assets/surfaces` (60 MB) and `assets/models.nsm`.
+- `scans/` (620 MB, needed only to rebuild): 39 scans from Poly Haven and ambientCG, all CC0: free for commercial use, no credit needed. The game itself needs only `assets/surfaces` (92 MB) and `assets/models.nsm`.
 - `tools/make_surfaces.py [-- layer numbers]` (in Blender, needs ffmpeg) evens out brightness and colour cast and packs each scan into three pictures. 90 to 93 are the skies. Layer numbers are `enum Layer` in `shared.h`; layers 3, 4, 6 and 7 are still drawn by `genTex`.
 - `texA` stores the square root of colour (use `triA`, `ground` or `unroot`), except layers 6 and 7, which are plain noise. `ground()` hides repeats by blending two shifted copies.
 - `scanned()` in `make_assets.py` thins out a scanned object; it is drawn with `M_SCAN`, whose parameter is the layer. The fern's outline comes from its roughness picture, because the JPG has no transparency.
 - Skies are maps of cloud thickness and shade (`cloudMap`), lit by the game's own sun. Cloud shadows on the ground still use noise and do not match the picture.
 - The plaster scan peels badly, so only one house in six wears it.
+- Wear (layers 31 to 39): `facade()` faces one block of flats in six with brick, SIDING kind 5 is brick (30 % old brick), `cracks()` flakes concrete walls, `rust()` peels and rusts sheet metal, METAL with param 0 has chips and scratches, guard rails are brushed and rust in places, clear coat has hairlines. `brickTone()` keeps the colour of the wall and takes only light and dark from the scan, unless the wall is red.
+
+## Grass and undergrowth
+
+- `src/grass.h`, class `Meadow`: worker threads scatter plants over the triangles of `M_TERRAIN`, square by square as the camera comes near, always the same in the same place. Nothing is stored in the map, and nothing collides. Not on roads, paving, plots (`Scene::lots`), colliders, gravel, rock, snow or sand.
+- Tufts: squares of 16 m, drawn as instances by `grassVS` and `gFSGrass` in three levels of detail (`makeTuft`, 30 to 7 blades). They thin out and shrink with distance by rank; `Meadow::keep` and `grassVS` must use the same curve. They bend in the wind and lie flat under the player's car.
+- Undergrowth: squares of 32 m up to 150 m away: ferns, bushes, broad leaves and tall grass from `nature.nsm`, dense where the ground says forest. They join the lists of the props.
+- Neither takes part in ray tracing: no shadows or reflections of their own.
+- Setting "grass" (`S_GRASS`, off, near, normal, far: 0, 45, 70, 100 m), part of the presets; Low has none. The basic Windows renderer has no grass.
+- `World::still` is read by those threads: never change the grid of the colliders while driving. `--bench` measures "grass" and "undergrowth" on their own.
 
 ## Frame
 
@@ -185,6 +195,14 @@ One number: `project(NeonShuto VERSION ...)` in `CMakeLists.txt`. The menus (`Ga
 To release, with the owner's yes: raise that number, write a section `## <version>, <date>` in `CHANGELOG.md`, push, start the workflow "Release" by hand once and try its two zips, then push the tag `v<version>`. The workflow builds both downloads, tests them and publishes them with that section as text. Their names never change, so the links in the README (`releases/latest/download/...`) always lead to the newest. A release marked as a pre-release would not count as the latest there.
 
 Reports: `Game::report()` builds the link to the form `.github/ISSUE_TEMPLATE/bug.yml`; its parameters are the ids of the fields (`version`, `system`, `place`), so keep them the same. The window code opens `Game::link`. `docs/images/social.jpg` is the picture for shared links; it only counts once it is uploaded in the settings of the repository on GitHub.
+
+## Status, 2026-12-26, late night (grass, wear, grading, not released)
+
+- New: instanced grass and undergrowth, nine scans for bricks, rust, scratches and cracks, a new grade: pale colours gain more than strong ones, half of the contrast on brightness alone, a soft glow in forests (`Look::glow`, `gradeMid.w`). By day the exposure also looks at the mean, so driving into the sun burns out less; some white haze is left.
+- Cost, whole frames with a part left out (`--bench --t 3`, busy computer): grass about 1 ms, undergrowth 4 to 7 ms of 42 to 57 ms. `--pace --t 12` in the old forest: median 30.6 ms without, 33.5 ms with, no slow frames in either.
+- `tools/hlsl.py` allows one `gradient2d` a statement, called G; it now stops at anything else. `art.zip` was exported again: it must hold every layer, and `renderer_basic.cpp` checks that.
+- Passed: the four tests in both builds, `--check` (0 of 233,199 samples blocked, 0 sudden stops), `--soak`, Metal API validation, the Windows cross-build. Microsoft's shader compiler takes the changed shaders. An independent review found eight defects, all fixed. The chips in METAL were made stronger after these runs; that shader was only looked at.
+- Not tested: Windows on a real PC, driving by a person.
 
 ## Status, 2026-12-26, night (three cars, not released)
 

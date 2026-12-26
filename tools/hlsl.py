@@ -87,7 +87,7 @@ def body(t, env, frag):
             m = nxt(t, n); o.append(SCENE[t[m]]); i = m + 1; continue
         if re.match(r'[A-Za-z_]', x) and prev != '.':
             if x == 'gradient2d' and re.match(r'\s+\w+\(', ''.join(t[i + 1:i + 4])):  # gradient2d G(a, b);
-                m = nxt(t, i); e = close(t, m + 1); o += ['Grad ', t[m], ' = mkGrad(', body(t[m + 2:e], env, frag), ')']; i = e + 1; continue
+                m = nxt(t, i); e = close(t, m + 1); assert t[m] == 'G' and t[nxt(t, e)] == ';', 'one gradient2d a statement, and call it G'; o += ['Grad ', t[m], ' = mkGrad(', body(t[m + 2:e], env, frag), ')']; i = e + 1; continue
             if x in FN and nx == '(':
                 e = close(t, n); a = split(t[n + 1:e]); keep = FN[x]; a = [a[k] for k in keep if k < len(a)] if len(a) == env['argc'][x] else a
                 o += [x, '(', ', '.join(body(q, env, frag).strip() for q in a), ')']; i = e + 1; continue

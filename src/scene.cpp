@@ -116,5 +116,5 @@ void Scene::build(const std::string& models) {
   add(decals, decalFirst, decalCount);
   auto one = [&](const Mesh& m, Model& o) { add(m, o.first, o.count); o.firstLow = o.first; o.countLow = o.count; }; one(makeCone(), cone); one(makeDriver(), driver); one(makeHelmet(), helmet); one(makeHands(), hands); one(makeArm(), arm);
   uint32_t f, c; add(propMesh, f, c); for (auto& p : props) { for (int l = 0; l < p.lods; l++) p.first[l] += f; int l = std::min(1, p.lods - 1); p.model = {p.first[0], p.count[0], p.first[l], p.count[l]}; } propMesh = Mesh();
-  fixedV = mesh.v.size(); fixedI = mesh.i.size(); loadCars(home); // the cars come last: a new one leaves the fingerprint of the world, and with it the baked light, as it was
+  fixedV = mesh.v.size(); fixedI = mesh.i.size(); loadCars(home); for (int k = 0; k < 2; k++) for (int l = 0; l < 3; l++) one(makeTuft(k, l), tuft[k][l]); // the cars and the grass come last: a new one leaves the fingerprint of the world, and with it the baked light, as it was
 }

@@ -134,6 +134,12 @@ Mesh meshSdf(const std::function<float(f3)>& sdf, f3 lo, f3 hi, float cell, bool
   return m;
 }
 // A street tree in autumn, 7.5 m tall.
+// A tuft of grass one unit high: kind 0 short and dense, 1 tall and leaning. uv.y runs up a blade; fewer and wider blades for a tuft farther off.
+Mesh makeTuft(int kind, int lod) {
+  static constexpr int BLADES[2][3] = {{30, 15, 8}, {24, 13, 7}}, PARTS[3] = {3, 2, 1}; Mesh M; Rng R(uint64_t(7100 + kind)); const float root = kind ? .34f : 1.5f, wide = (kind ? .026f : .058f) * (lod == 0 ? 1 : lod == 1 ? 1.7f : 2.8f); const int parts = PARTS[lod];
+  for (int b = 0; b < BLADES[kind][lod]; b++) { const float a = R.r(0, 2 * PI), d = root * sqrtf(R.f()), h = R.r(.55f, 1), out = a + R.r(-1, 1), bend = (kind ? .42f : .60f) * h * R.r(.35f, 1), w = wide * R.r(.7f, 1.2f); const f3 o = V3(cosf(a) * d, 0, sinf(a) * d), to = V3(cosf(out), 0, sinf(out)), side = V3(-to.z, 0, to.x); M.set(M_GRASS, uint32_t(kind), rgba(R.f(), R.f(), 0)); uint32_t last = 0;
+    for (int k = 0; k <= parts; k++) { const float u = float(k) / float(parts), taper = w * (1 - u * u * .85f); const f3 p = o + to * (bend * u * u) + V3(0, h * u * (1 - .18f * u * bend), 0), n = norm(V3(0, 1, 0) * (.35f + bend * u) - to * .6f); if (k == parts) { const uint32_t t = M.vert(p, n, V2(.5f, 1)); M.tri(last, last + 1, t); break; } const uint32_t q = M.vert(p - side * taper, n, V2(0, u)); M.vert(p + side * taper, n, V2(1, u)); if (k) { M.tri(last, last + 1, q); M.tri(last + 1, q + 1, q); } last = q; } }
+  return M; }
 Mesh makeGinkgo(int seed, int lod) {
   Mesh M; Rng R(uint64_t(900 + seed)); const float h = 7.5f; M.set(M_BARK, 0, rgba(.45f, .40f, .35f)); f3 top = V3(R.r(-.2f, .2f), h * .45f, R.r(-.2f, .2f)); M.cyl(V3(0, 0, 0), top, .17f, .11f, lod ? 5 : 9, false); std::vector<f3> tips;
   for (int k = 0; k < 9; k++) { float a = k * 2.4f + R.r(0, .5f), u = float(k) / 9; f3 s = top * (.62f + .38f * u), e = top + V3(cosf(a) * (1.7f - u), h * (.06f + .40f * u), sinf(a) * (1.7f - u)); M.cyl(s, e, .055f, .015f, lod ? 3 : 5, false); tips.push_back(e); tips.push_back(s + (e - s) * .65f); }

@@ -12,6 +12,9 @@ The version stands under the title on the start screen.
 
 - Three new cars, modelled in Blender: the SHIROGANE, a stately saloon, and two that look slower than they are, the HAYATE 1.7 (a family hatchback) and the TSUBAME C (a seven-seater). Both keep up with the MIKAZUKI RS.
 - The new cars come in a colour of their own (white, dark blue, white), and there is a ninth paint, dark blue. Every car can be painted in any colour, and the new ones each remember theirs.
+- Real grass: meadows, verges and forest floors grow blades that bend in the wind, and forests are thick with ferns, bushes and tall grass. "Grass" in the graphics settings sets how far it reaches; Low has none.
+- New surfaces: brick buildings, cracked concrete, rusty sheet metal, chipped paint and scratches.
+- New colours: richer forests, softer light under trees, and less glare when driving into the sun.
 - The guide arrows on the road now show only while you follow a route. "Always" and "off" are still in the settings.
 - Repaired: the garage marks the chosen paint and underglow with a ring, which never showed.
 - Repaired: changing to the other carriageway of a motorway shook the car about between the two guard rails.

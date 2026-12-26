@@ -46,7 +46,7 @@ set(MAPFILE ${CMAKE_SOURCE_DIR}/assets/map/map.bin) # written by tools/world/map
 set_source_files_properties(${MAPFILE} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/map HEADER_FILE_ONLY ON)
 set(MODELS ${CMAKE_SOURCE_DIR}/assets/models.nsm ${CMAKE_SOURCE_DIR}/assets/cars.nsm ${CMAKE_SOURCE_DIR}/assets/cars.txt) # the cars are written by tools/cars/build.py
 set_source_files_properties(${MODELS} PROPERTIES MACOSX_PACKAGE_LOCATION Resources HEADER_FILE_ONLY ON)
-file(GLOB PICTURES ${CMAKE_SOURCE_DIR}/assets/surfaces/*.jpg)
+file(GLOB PICTURES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/assets/surfaces/*.jpg)
 set_source_files_properties(${PICTURES} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/surfaces HEADER_FILE_ONLY ON)
 file(GLOB PACKS CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/assets/packs/*)
 set_source_files_properties(${PACKS} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/packs HEADER_FILE_ONLY ON)

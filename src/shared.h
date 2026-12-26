@@ -18,14 +18,15 @@ enum Mat : uint {
   M_SIGN, M_BARK, M_LEAF, M_WATER, M_CARBODY, M_RUBBER, M_RIM, M_GALV, M_GROUND,
   M_SKYLINE, M_ROOF, M_SCREEN, M_PLASTIC, M_DISC, M_PAINT, M_TUNNEL, M_KEIBODY, M_DECALSIGN,
   M_TERRAIN, M_KAWARA, M_SIDING, M_HOUSEWIN, M_WOOD, M_ROCK, M_VPAINT, M_GLASS, M_LAMP, M_TRIM, M_SCAN,
-  M_CURTAIN, M_SNOW, M_SAND, M_STONE, M_THATCH, M_SHOJI, M_FALLS, M_RUST, M_BALLAST, M_COUNT  // tools/make_assets.py writes these numbers
+  M_CURTAIN, M_SNOW, M_SAND, M_STONE, M_THATCH, M_SHOJI, M_FALLS, M_RUST, M_BALLAST, M_GRASS, M_COUNT  // tools/make_assets.py writes these numbers
 };
 
 // What a triangle of a car is: the parameter of M_CARBODY, and with 64 added that of M_TRIM for the inside. tools/cars/kit.py writes these numbers.
 enum Part : uint { P_PAINT, P_GLASS, P_TINT, P_LENS, P_REDLENS, P_BLACK, P_CHROME, P_PLASTIC, P_CARBON, P_BULB, P_DRL, P_TAIL, P_BRAKE, P_BLINK, P_BOWL, P_PLATE, P_ENAMEL, P_UNDER, P_SEAL, P_REVERSE, P_HONEY, P_LEATHER, P_SUEDE, P_CLOTH, P_CARPET, P_WOOD, P_BRUSHED, P_SCREEN, P_DIALS, P_STITCH, P_HEAD, P_AMBIENT, P_BELT, P_SOFT, P_TYRE, P_RIM, P_DISC, P_CALIPER, P_WIPER };
 // 32 bytes. mat: low 8 bits material, high 24 bits a per-object parameter (seed / intensity / sizes).
 // Layers of the surface pictures. The first eight have fixed jobs in the shaders; tools/make_surfaces.py writes all but 3, 4, 6 and 7, which are drawn at launch. M_SCAN's parameter is one of these.
-enum Layer : uint { L_TRACK, L_PAVING, L_CONCRETE, L_TILE, L_METAL, L_SMUDGE, L_NOISE, L_WAVES, L_ASPHALT, L_OLDROAD, L_CEDAR, L_SAKURA, L_ZELKOVA, L_CLIFF, L_MOSSROCK, L_LITTER, L_GRASS, L_PLASTER, L_SHUTTER, L_SHEET, L_LEAVES, L_BARRIER, L_AIRCON, L_FERN, L_POLE, L_POLEBITS, L_BOULDER, L_SPRIG, L_LAMP, L_CABINET, L_MANHOLE, L_COUNT };
+enum Layer : uint { L_TRACK, L_PAVING, L_CONCRETE, L_TILE, L_METAL, L_SMUDGE, L_NOISE, L_WAVES, L_ASPHALT, L_OLDROAD, L_CEDAR, L_SAKURA, L_ZELKOVA, L_CLIFF, L_MOSSROCK, L_LITTER, L_GRASS, L_PLASTER, L_SHUTTER, L_SHEET, L_LEAVES, L_BARRIER, L_AIRCON, L_FERN, L_POLE, L_POLEBITS, L_BOULDER, L_SPRIG, L_LAMP, L_CABINET, L_MANHOLE,
+  L_BRICK, L_OLDBRICK, L_RUST, L_CHIPPED, L_CRACKED, L_MEADOW, L_SCRATCH, L_PEEL, L_LAWN, L_COUNT };
 struct Vertex {
   pfloat3 pos;
   uint normal;   // octahedral snorm16x2
@@ -154,8 +155,8 @@ struct Frame {
   vector_float4 key;              // direction to the light that casts shadows, sun or moon, w: radius it appears to have, tangent
   vector_float4 keyCol;           // its irradiance at the ground, w: how strongly street lamps and windows are lit
   vector_float4 cloudCol;         // sunlight as it reaches the clouds, w: share of the night sky
-  vector_float4 gradeLo, gradeHi, gradeMid; // colour grading: tint of the shadows + contrast, tint of the highlights + saturation, x picture brightness, y fade of blacks
-  vector_float4 carFwd, carUp;    // player's car body
+  vector_float4 gradeLo, gradeHi, gradeMid; // colour grading: tint of the shadows + contrast, tint of the highlights + saturation, x picture brightness, y fade of blacks, z lowest exposure, w extra glow around what is bright
+  vector_float4 carFwd, carUp;    // player's car body; carUp.w how far grass reaches from the camera, metres
   vector_float4 cabin;            // player's car: x engine speed 0 to 1, y km/h, z dirt, w 1 while the camera sits in the driver's seat
   vector_float4 loose;            // player's car: how far the front (x) and rear (y) bumper hangs down; z 1 while the picture is that of a dashcam, w how wet its windscreen is: 0 under a roof
   vector_float4 dent[MAX_DENT], dentDir[MAX_DENT]; // dents in the player's car: place + depth, direction

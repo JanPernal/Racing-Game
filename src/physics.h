@@ -54,6 +54,7 @@ struct World {
   void collideGround(Car& c); bool smash(Car& c, int index, bool rail, f3 at, f3 n, bool pinned = false); void stepPieces(float dt); static constexpr float MEND = 600; void mend(f3 far, float range, std::vector<int>* shown, f3 look = V3(0, 0, 0)); /* MEND: seconds until it is rebuilt */ void contact(Car& a, Car* b, f3 cp, f3 n, float depth, float bounce);
   static constexpr float STEP = 1.0f / 480; float stepT = STEP, acc = 0, wetness = 1; void advance(float dt); void setRate(int hz) { stepT = 1.0f / float(hz); } // wetness 0 to 1: a dry road grips better
   template <class F> void nearby(float x, float z, F&& f) const { int k = cellOf(x, z); if (k >= 0) for (int i : grid[size_t(k)]) if (!cols[size_t(i)].gone) f(cols[size_t(i)]); }
+  template <class F> void still(float x, float z, F&& f) const { int k = cellOf(x, z); if (k >= 0) for (int i : grid[size_t(k)]) f(cols[size_t(i)], size_t(i)); } // also what is knocked down at the moment. Other threads may ask, but must not read y0 and y1: the arms of level crossings move
   template <class F> void nearRails(float x, float z, F&& f) const { int k = cellOf(x, z); if (k >= 0) for (int i : railGrid[size_t(k)]) if (!rails[size_t(i)].gone) f(rails[size_t(i)]); }
   float waterAt(f3 p) const; /* height of the lake or the sea here, far below everything where there is none */ float cameraClip(f3 from, f3 to) const; // fraction of the segment that is free of colliders
  private:
