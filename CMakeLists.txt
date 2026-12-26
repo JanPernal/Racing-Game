@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(NeonShuto LANGUAGES CXX)
+project(NeonShuto VERSION 0.1.0 LANGUAGES CXX) # the version of the game: shown in it and used by the release workflow. 0.x is the open beta, see CHANGELOG.md
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # Portable build: the simulation, world, game logic, sound and their tests, without any Apple header. The only choice on other systems.
@@ -29,6 +29,7 @@ if(NS_WORLD_BIG)
   add_compile_definitions(WORLD_BIG=1)
 endif()
 set(CORE src/game.cpp src/cinema.cpp src/life.cpp src/scene.cpp src/world.cpp src/places.cpp src/models.cpp)
+set_source_files_properties(src/game.cpp PROPERTIES COMPILE_DEFINITIONS NS_VERSION="${PROJECT_VERSION}")
 add_library(sim STATIC src/geometry.cpp src/track.cpp src/physics.cpp src/synth.cpp src/settings.cpp src/controls.cpp src/nav.cpp)
 if(WIN32)
   target_sources(sim PRIVATE src/math_win.cpp) # in place of the system's functions, see there
@@ -52,7 +53,7 @@ set_source_files_properties(${PACKS} PROPERTIES MACOSX_PACKAGE_LOCATION Resource
 file(GLOB BAKED CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/assets/baked/*.nsl) # light baked in advance: "Neon Shuto" --bake assets/baked/name.nsl
 set_source_files_properties(${BAKED} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/baked HEADER_FILE_ONLY ON)
 add_executable(NeonShuto MACOSX_BUNDLE src/main.mm src/renderer.mm src/atlas.mm src/audio.mm ${CORE} ${RES} ${MAPFILE} ${MODELS} ${PICTURES} ${PACKS} ${BAKED})
-set_target_properties(NeonShuto PROPERTIES OUTPUT_NAME "Neon Shuto" MACOSX_BUNDLE_INFO_PLIST ${CMAKE_SOURCE_DIR}/src/Info.plist.in MACOSX_BUNDLE_BUNDLE_NAME "Neon Shuto" MACOSX_BUNDLE_GUI_IDENTIFIER "local.neonshuto" MACOSX_BUNDLE_BUNDLE_VERSION 1 MACOSX_BUNDLE_SHORT_VERSION_STRING 0.1)
+set_target_properties(NeonShuto PROPERTIES OUTPUT_NAME "Neon Shuto" MACOSX_BUNDLE_INFO_PLIST ${CMAKE_SOURCE_DIR}/src/Info.plist.in MACOSX_BUNDLE_BUNDLE_NAME "Neon Shuto" MACOSX_BUNDLE_GUI_IDENTIFIER "local.neonshuto" MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION} MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION})
 target_link_libraries(NeonShuto sim "-framework Metal" "-framework MetalFX" "-framework QuartzCore" "-framework AppKit" "-framework ImageIO" "-framework AVFAudio" "-framework GameController" "-framework CoreHaptics" "-framework IOKit")
 # Seal the finished bundle (shaders included) so it still opens after being copied to another drive.
 add_custom_target(sign ALL COMMAND codesign --force --sign - $<TARGET_BUNDLE_DIR:NeonShuto> DEPENDS NeonShuto VERBATIM)
@@ -60,6 +61,7 @@ else()
 add_library(core OBJECT ${CORE}) # everything but the window, the renderer and the sound output
 if(WIN32)
 enable_language(RC)
+set_source_files_properties(tools/windows/app.rc PROPERTIES COMPILE_DEFINITIONS "NS_V1=${PROJECT_VERSION_MAJOR};NS_V2=${PROJECT_VERSION_MINOR};NS_V3=${PROJECT_VERSION_PATCH}")
 add_executable(NeonShuto WIN32 src/main_win.cpp src/renderer_d3d12.cpp src/gpu_d3d11.cpp src/renderer_basic.cpp tools/windows/app.rc $<TARGET_OBJECTS:core>)
 set_target_properties(NeonShuto PROPERTIES OUTPUT_NAME "Neon Shuto")
 target_compile_definitions(NeonShuto PRIVATE WIN32_LEAN_AND_MEAN _WIN32_WINNT=0x0A00)

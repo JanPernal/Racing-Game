@@ -1,4 +1,4 @@
-NEON SHUTO - test version for Windows, now with ray tracing
+NEON SHUTO - open beta for Windows
 
 START
 1. Right-click the zip file and choose "Extract All".
@@ -15,17 +15,18 @@ AMD RX 6000, Intel Arc or newer card with a current driver and 4 GB or more.
 KEYS                                      XBOX CONTROLLER
 W A S D or arrows   drive                 triggers, left stick   drive
 Space               handbrake             A                      handbrake, choose
+Shift               nitro                 RB                     nitro
 V                   look back             LB                     look back
 C                   camera                Y                      camera
-R                   back to the road      B                      back to the road, back
+R                   back to the road      D-pad down             back to the road
 M                   map                   View                   map
-X                   driving help          D-pad right            driving help
-T                   travel                D-pad left             travel
-P                   photo camera          Menu                   pause
+X                   driving mode          Menu                   pause
+P                   photo camera
 Esc                 pause, back
 F or Alt+Enter      full screen
 G                   next quality preset
 Tab                 frame rate
+All of them can be changed in Settings > Controls.
 
 IF IT IS SLOW
 Settings > Graphics > DLSS Super Resolution: Quality or Performance (RTX cards),
@@ -47,6 +48,11 @@ dxcompiler.dll is Microsoft's DirectX Shader Compiler, see data\LICENSE-LLVM.txt
 The folder "nvidia" holds NVIDIA DLSS, Reflex and Streamline, (c) NVIDIA Corporation,
 under the licences in that folder. The game also runs without it.
 
+FOUND A PROBLEM?
+Choose "Report a problem" in the title or pause menu, or go to
+https://github.com/JanPernal/Racing-Game/issues
+
 IF IT DOES NOT START OR STOPS
-A window shows the reason. Please send a photo of it, or this file:
-press Windows+R, paste   %LOCALAPPDATA%\Neon Shuto\log.txt   and press Enter.
+A window shows the reason and offers to open the page for reports. Ctrl+C copies its
+text. The whole log: press Windows+R, paste   %LOCALAPPDATA%\Neon Shuto\log.txt
+and press Enter. It can contain your Windows user name.

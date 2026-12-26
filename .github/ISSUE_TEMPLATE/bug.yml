@@ -1,0 +1,67 @@
+name: Something is wrong
+description: A crash, a glitch, something slow, or something that drives strangely
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for testing. The quickest way here is **Report a problem** in the game's title or pause menu: it fills in the lower three fields for you.
+        This page is public, so leave out anything private.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you see, and what did you expect? Pictures and videos can be dropped into this box. P in the game takes a picture.
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What kind of problem is it?
+      options:
+        - The game crashes or does not start
+        - The picture looks wrong
+        - It is slow or stutters
+        - Something is wrong on the map
+        - Driving or physics
+        - Keyboard, controller, wheel or pedals
+        - Sound
+        - Something else
+    validations:
+      required: true
+  - type: dropdown
+    id: again
+    attributes:
+      label: Does it happen again?
+      options:
+        - Every time
+        - Sometimes
+        - Only once
+        - I have not tried
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Under the title on the start screen.
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Computer
+      description: System, processor or graphics card, and the graphics preset.
+      placeholder: Windows 11, RTX 4070, High preset
+    validations:
+      required: true
+  - type: input
+    id: place
+    attributes:
+      label: Where in the game?
+      placeholder: Free roam, Shuto Boulevard
+  - type: textarea
+    id: log
+    attributes:
+      label: Error text
+      description: If the game stopped on Windows, the text of the window, or the file %LOCALAPPDATA%\Neon Shuto\log.txt. It can contain your Windows user name; remove it if you want to.
+      render: text

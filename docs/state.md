@@ -178,6 +178,14 @@ DirectX 12 with ray tracing, the same picture as here, and a basic version on Di
 
 - What is automatic follows the preset (`Settings::level()`, the nearest one if single options were changed): the 3D resolution (`AUTO` in `applySettings()`, Mac .50 .54 .56 .56, Windows .67 .80 1 1) and on the Mac the size of the finished picture (1, 1.1, 1.25, 1.25 times the points of the window). Where no option traces rays (`Quality::rays()`, `Q_RAYS`), as on Low, the structure for them is not built, and panes and haze do without.
 
+## Versions and releases
+
+One number: `project(NeonShuto VERSION ...)` in `CMakeLists.txt`. The menus (`Game::VERSION`), the Mac bundle, the properties of the Windows program and the release take it from there. 0.x is the open beta: the last figure for repairs, the middle one for something new.
+
+To release, with the owner's yes: raise that number, write a section `## <version>, <date>` in `CHANGELOG.md`, push, start the workflow "Release" by hand once and try its two zips, then push the tag `v<version>`. The workflow builds both downloads, tests them and publishes them with that section as text. Their names never change, so the links in the README (`releases/latest/download/...`) always lead to the newest. A release marked as a pre-release would not count as the latest there.
+
+Reports: `Game::report()` builds the link to the form `.github/ISSUE_TEMPLATE/bug.yml`; its parameters are the ids of the fields (`version`, `system`, `place`), so keep them the same. The window code opens `Game::link`. `docs/images/social.jpg` is the picture for shared links; it only counts once it is uploaded in the settings of the repository on GitHub.
+
 ## Status, 2026-12-26, later (explosions, pedals, portals)
 
 - New: explosion and respawn after hard crashes, less bounce off walls at speed, pedals bound one by one and without a wheel, a fainter slipstream, a visible nitro. The portals under the Shuto Ring and the Museum Flyover no longer reach into the road above.

@@ -1,0 +1,78 @@
+# Builds the downloads for players. A tag such as v0.1.0 publishes them with the text from CHANGELOG.md; started by hand, it only builds them, to be tried out first.
+name: Release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build and test
+        shell: cmd
+        run: call "Build for Windows.cmd" -Yes -Test
+      - name: Pack
+        shell: pwsh
+        run: |
+          cmake --build build/windows --target pack
+          if ($LASTEXITCODE) { exit 1 }
+          Move-Item 'build/windows/Neon Shuto Windows.zip' NeonShuto-Windows.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: NeonShuto-Windows.zip
+          compression-level: 0
+          if-no-files-found: error
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build and test
+        run: |
+          cmake -S . -B build
+          cmake --build build -j4
+          ctest --test-dir build --output-on-failure
+      - name: Pack
+        run: |
+          codesign --verify --deep --strict "build/Neon Shuto.app"
+          ditto -c -k --keepParent "build/Neon Shuto.app" NeonShuto-Mac.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mac
+          path: NeonShuto-Mac.zip
+          compression-level: 0
+          if-no-files-found: error
+  publish:
+    if: github.ref_type == 'tag'
+    needs: [windows, mac]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          merge-multiple: true
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          grep -q "project(NeonShuto VERSION $version " CMakeLists.txt || { echo "CMakeLists.txt has another version than the tag $GITHUB_REF_NAME"; exit 1; }
+          awk -v v="## $version," 'index($0, "## ") == 1 { on = index($0, v) == 1; next } on' CHANGELOG.md > notes.md
+          grep -q . notes.md || { echo "CHANGELOG.md says nothing about $version"; exit 1; }
+          printf '\nHow to install and start it: [README](https://github.com/%s#download-and-play)\n' "$GITHUB_REPOSITORY" >> notes.md
+          name="Neon Shuto $version"
+          case "$version" in 0.*) name="$name (Open Beta)" ;; esac
+          gh release create "$GITHUB_REF_NAME" NeonShuto-Windows.zip NeonShuto-Mac.zip --verify-tag --latest --title "$name" --notes-file notes.md

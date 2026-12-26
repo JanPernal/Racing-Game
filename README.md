@@ -1,61 +1,67 @@
 # Neon Shuto
 
-An open-world racing game set in Japan, with its own engine written from scratch in C++ and Metal: no Unity, no Unreal.
+**Free open-world racing in Japan, for Mac and Windows. Now in open beta: play it, break it, tell me what is wrong.**
 
-![Four places on the map: the neon city at night, a mountain village at sunset, the snowy pass and the lake road](docs/images/overview.jpg)
+![A blue sports car on a wet neon street at night](docs/images/city.jpg)
 
-## Quick start on a Mac
+Drive from a neon city through fishing villages and forest temples up to a snowy mountain pass. Race five opponents, or just explore. The game runs on its own engine, written from scratch in C++ with real ray tracing: no Unity, no Unreal. All pictures here are from the game.
 
-Needs an Apple Silicon Mac with macOS 15 or later, Xcode's command line tools (`xcode-select --install`) and [CMake](https://cmake.org/download/) (or `brew install cmake`). Paste this into Terminal:
+## Download and play
 
-```bash
-git clone --depth 1 https://github.com/JanPernal/Racing-Game.git
-cd Racing-Game
-cmake -S . -B build && cmake --build build -j8
-open "build/Neon Shuto.app"
-```
+| | Download | Needs |
+| --- | --- | --- |
+| **Windows** | [**NeonShuto-Windows.zip**](https://github.com/JanPernal/Racing-Game/releases/latest/download/NeonShuto-Windows.zip) | 64-bit Windows 10 (1903 or newer) or 11, 8 GB of memory. For ray tracing: NVIDIA RTX, AMD RX 6000, Intel Arc or newer. Other cards get a simpler picture |
+| **Mac** | [**NeonShuto-Mac.zip**](https://github.com/JanPernal/Racing-Game/releases/latest/download/NeonShuto-Mac.zip) | Apple silicon (M1 or newer, M3 or newer recommended), macOS 15 or later |
 
-The download is about 700 MB. An M3 or newer is recommended, because the game traces rays for reflections and shadows. On a MacBook Air M4 it does not hold 60 frames a second everywhere yet; that is being worked on. The setting "Dashcam" (Settings, camera page) turns the picture into that of a cheap dashboard camera and draws faster.
+**On Windows:** right-click the zip, choose **Extract All**, open the new folder and start **Neon Shuto.exe**. If Windows says "Windows protected your PC", choose **More info**, then **Run anyway**.
 
-## Quick start on Windows
+**On a Mac:** double-click the zip, then **Neon Shuto**. macOS will refuse the first time. Open **System Settings, Privacy & Security**, scroll down and choose **Open Anyway**.
 
-Needs 64-bit Windows 10 (1903 or newer) or 11, 4 GB of free space and, for the commands below, [Git](https://git-scm.com/downloads/win). Paste this into PowerShell:
+Both warnings appear because the game is not signed with a paid developer certificate. If you would rather not trust a download, you can [build it yourself](#build-it-yourself) from the code on this page.
 
-```powershell
-git clone --depth 1 https://github.com/JanPernal/Racing-Game.git
-cd Racing-Game
-& ".\Build for Windows.cmd"
-```
+If it runs slowly, press **G** for the next graphics preset.
 
-Without Git: choose **Code, Download ZIP** on this page, then **Extract All**, and double-click **Build for Windows.cmd**.
+<table>
+<tr><td><img src="docs/images/race.jpg" alt="Race on the Shuto Ring expressway"></td><td><img src="docs/images/mountains.jpg" alt="Mountain village in the evening sun"></td></tr>
+<tr><td><img src="docs/images/snow.jpg" alt="Snowy High Pass"></td><td><img src="docs/images/beach.jpg" alt="Beach road after sunset"></td></tr>
+<tr><td><img src="docs/images/cockpit.jpg" alt="View from the driver's seat in the rain"></td><td><img src="docs/images/crash.jpg" alt="Explosion after a crash at more than 200 km/h"></td></tr>
+</table>
 
-The script lists the tools it is missing and, if you agree, downloads them (at most 294 MB). It installs nothing in Windows and needs no administrator rights: everything goes into `build\tools`, and deleting that folder removes it. When it is done it offers to start the game, which is `build\windows\Neon Shuto.exe`. On a PC with an NVIDIA RTX card it also offers DLSS (276 MB more).
+## What you can do
 
-With a graphics card that traces rays (NVIDIA RTX, AMD RX 6000 or Intel Arc and newer, 4 GB or more) the picture is the Mac's; other cards get a simpler one without ray tracing or wet reflections. Tested on an RTX 4070 SUPER only. If it stops, a window shows the reason; please send that text or `%LOCALAPPDATA%\Neon Shuto\log.txt`.
+- Explore a 7 x 7 km map with about 300 km of roads and railways: city, suburbs, coast, forest, lake, wind farms, a speedway and a mountain drift road.
+- Race on the city circuit or the expressway ring, or drive freely among traffic and trains.
+- Choose from seven cars, in simulation or assisted driving, with a drift setup.
+- Drive by day and night, in sun, rain, storm and fog.
+- Play with the keyboard, an Xbox or PlayStation controller, or a steering wheel and pedals.
+- Watch replays and take pictures in photo mode.
 
-**Without building:** [Releases](https://github.com/JanPernal/Racing-Game/releases) has a ready-made test version, **Neon.Shuto.Windows.zip**, from 23 December 2026. It is older than the code here. Extract it and start **Neon Shuto.exe**; if Windows says "Windows protected your PC", choose **More info**, then **Run anyway**, because the program is not signed.
+## Found a bug? Have an idea?
 
-## Update to the latest version
+This is a beta, so every report helps. Pick whichever is easiest:
 
-Close the game first. Your settings are kept.
+1. **In the game:** choose **Report a problem** in the title or pause menu. It opens a form in your browser with the version, your computer and your place on the map filled in. Nothing is sent until you press the button there.
+2. **[Report a bug](https://github.com/JanPernal/Racing-Game/issues/new?template=bug.yml)** on GitHub. Pictures and videos are welcome.
+3. **[Suggest an idea](https://github.com/JanPernal/Racing-Game/issues/new?template=idea.yml)** for the game.
+4. **[Ask or talk in Discussions](https://github.com/JanPernal/Racing-Game/discussions)**, for example about how it runs on your computer.
+5. **No GitHub account?** Reply to the post where you found this link.
 
-On a Mac, in Terminal, inside the `Racing-Game` folder:
-
-```bash
-git pull && cmake -S . -B build && cmake --build build -j8
-open "build/Neon Shuto.app"
-```
-
-On Windows, in PowerShell, inside the `Racing-Game` folder:
-
-```powershell
-git pull
-& ".\Build for Windows.cmd"
-```
-
-Only what changed is downloaded and built, so this is quicker than the first time. If you used **Download ZIP**, download and extract the new ZIP and run **Build for Windows.cmd** in it; move the old `build\tools` folder into the new `build` folder first to avoid downloading the tools again.
+[Known problems and what is new](CHANGELOG.md) · [All open reports](https://github.com/JanPernal/Racing-Game/issues)
 
 ## Controls
+
+| | Keyboard | Xbox | PlayStation |
+| --- | --- | --- | --- |
+| Drive | W A S D or arrows | RT, LT, left stick | R2, L2, left stick |
+| Handbrake | Space | A | Cross |
+| Nitro | Shift | RB | R1 |
+| Camera | C | Y | Triangle |
+| Map | M | View | Create or Share |
+| Back to the road | R | D-pad down | D-pad down |
+| Pause | Esc | Menu | Options |
+
+<details>
+<summary><b>All controls, steering wheels and driving modes</b></summary>
 
 Xbox, PlayStation 5 and PlayStation 4 controllers work by cable or Bluetooth. Every key, mouse button and controller button below can be changed in Settings, Controls, "Buttons and keys"; dead zones, steering curve, gearbox (automatic, manual or manual with clutch), ABS and vibration are on the same page.
 
@@ -88,12 +94,69 @@ Hitting something solid at about 200 km/h or more blows the car up. After four s
 | Pause | Esc | Menu | Options |
 | Full screen, graphics preset | F or F11, G | | |
 
-## What is inside
+</details>
 
-- A 7 x 7 km map drawn from [two sketches](docs/reference): neon city, suburbs, fishing villages, forest temples, wind farms, a lake and a snowy pass, with about 300 km of roads and railways.
-- Ray-traced reflections, shadows and occlusion, day and night, weather, MetalFX upscaling.
-- Car physics at 480 Hz or more, traffic, trains with level crossings, breakable rails, races against AI, replays, photo mode.
-- Engine and effect sounds made by a synthesizer, not recordings.
+## Versions
+
+The game is in **open beta**. Versions that start with 0 are test versions; 1.0 will be the first finished one. Your version stands under the title on the start screen, and [CHANGELOG.md](CHANGELOG.md) lists what changed. To update a download, close the game, download the new zip and replace the old folder or app. Your settings are kept.
+
+## Build it yourself
+
+This gives you the newest code, which can be ahead of the download. It is about 700 MB.
+
+<details>
+<summary><b>On a Mac</b></summary>
+
+Needs Xcode's command line tools (`xcode-select --install`) and [CMake](https://cmake.org/download/) (or `brew install cmake`). Paste this into Terminal:
+
+```bash
+git clone --depth 1 https://github.com/JanPernal/Racing-Game.git
+cd Racing-Game
+cmake -S . -B build && cmake --build build -j8
+open "build/Neon Shuto.app"
+```
+
+To update later, close the game and run this inside the `Racing-Game` folder:
+
+```bash
+git pull && cmake -S . -B build && cmake --build build -j8
+open "build/Neon Shuto.app"
+```
+
+</details>
+
+<details>
+<summary><b>On Windows</b></summary>
+
+Needs 4 GB of free space and, for these commands, [Git](https://git-scm.com/downloads/win). Paste this into PowerShell:
+
+```powershell
+git clone --depth 1 https://github.com/JanPernal/Racing-Game.git
+cd Racing-Game
+& ".\Build for Windows.cmd"
+```
+
+Without Git: choose **Code, Download ZIP** on this page, then **Extract All**, and double-click **Build for Windows.cmd**.
+
+The script lists the tools it is missing and, if you agree, downloads them (at most 294 MB). It installs nothing in Windows and needs no administrator rights: everything goes into `build\tools`, and deleting that folder removes it. When it is done it offers to start the game, which is `build\windows\Neon Shuto.exe`. On a PC with an NVIDIA RTX card it also offers DLSS (276 MB more).
+
+To update later, close the game and run this inside the `Racing-Game` folder:
+
+```powershell
+git pull
+& ".\Build for Windows.cmd"
+```
+
+If you used **Download ZIP**, download and extract the new ZIP and run **Build for Windows.cmd** in it; move the old `build\tools` folder into the new `build` folder first to avoid downloading the tools again.
+
+</details>
+
+## Under the hood
+
+- Ray-traced reflections, shadows and occlusion on Metal and DirectX 12; MetalFX on the Mac.
+- Car physics at 480 steps a second or more, breakable rails, trains with level crossings.
+- Engine and effect sounds come from a synthesizer, not from recordings.
+- The map was drawn from [two sketches](docs/reference).
 
 | Folder | Contents |
 | --- | --- |

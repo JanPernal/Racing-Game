@@ -1,1 +1,22 @@
 1 24 "app.manifest"
+#define TEXT_(a, b, c) #a "." #b "." #c
+#define TEXT(a, b, c) TEXT_(a, b, c)
+1 VERSIONINFO
+FILEVERSION NS_V1, NS_V2, NS_V3, 0
+PRODUCTVERSION NS_V1, NS_V2, NS_V3, 0
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904b0"
+    BEGIN
+      VALUE "FileDescription", "Neon Shuto"
+      VALUE "FileVersion", TEXT(NS_V1, NS_V2, NS_V3)
+      VALUE "ProductName", "Neon Shuto"
+      VALUE "ProductVersion", TEXT(NS_V1, NS_V2, NS_V3)
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END
