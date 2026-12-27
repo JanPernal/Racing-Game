@@ -15,6 +15,9 @@ The version stands under the title on the start screen.
 - Real grass: meadows, verges and forest floors grow blades that bend in the wind, and forests are thick with ferns, bushes and tall grass. "Grass" in the graphics settings sets how far it reaches; Low has none.
 - New surfaces: brick buildings, cracked concrete, rusty sheet metal, chipped paint and scratches.
 - New colours: richer forests, softer light under trees, and less glare when driving into the sun.
+- Points for overtaking: pass traffic closely and fast, build up a multiplier, and do not crash.
+- Experience, levels and achievements, for new roads, better times, races and overtaking. The map shows which roads you have already found.
+- Prepared, but switched off until there is a server: playing online with up to five people, accounts and world rankings.
 - The guide arrows on the road now show only while you follow a route. "Always" and "off" are still in the settings.
 - Repaired: the garage marks the chosen paint and underglow with a ring, which never showed.
 - Repaired: changing to the other carriageway of a motorway shook the car about between the two guard rails.

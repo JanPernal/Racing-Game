@@ -31,6 +31,8 @@ struct Car {
   float impact = 0, crash = 0; float pushFrom = -9, pushLast = -9; f3 pushN{0,0,0}; f3 impactP{0,0,0}, impactN{0,1,0}; float scrape = 0; int hint = -1, road = -1; bool parked = false; float wade = 0, soak = 0; // wade: how much of its height is under water, 0 to 1; soak: how far it has filled with water
   int body = 0, model = 0;               // 0 sports car of shape `model`, 1 kei car, 2 + n: scene prop n
   int lane = -1, home = -1, laneDir = 1, look = 0; float laneS = 0, laneD = 0, laneV = 0, laneWant = 0, laneNow = 0; f3 laneVel{0,0,0}; uint32_t laneSeed = 1; float turnU = 1, turnL = 1; f3 turnP[2]{}, turnD[2]{}; bool laneLost = false; float laneTop = 12, laneOff = 0, laneShift = 0, laneSide = 0, waited = 0, signalT = 0; int signal = 0; // laneOff: metres it has moved over to the right to pass something that stands in its lane, laneShift: how far it means to, laneSide: how fast; signal: 1 left, 2 right
+  int remote = 0, who = 0; bool ghost = false, wreck = false; f3 aimP{0,0,0}, aimV{0,0,0}; float aimTurn = 0; simd_quatf aimQ = simd_quaternion(0.f, V3(0,1,0)); // driven on another computer: 1 a player, 2 their everyday traffic, 3 a slot nobody uses; aim: where it is by the latest news, the picture follows softly. ghost: touches no other car, nor they it
+  bool driven() const { return lane >= 0 || (remote == 2 && !wreck); } bool gone() const { return ghost || p.y < -300; } // driven: a car of the everyday traffic that nothing has hit yet
   // everyday traffic: follows road `lane` until something hits it
   // race bookkeeping
   float s = 0, d = 0, lapStart = 0, bestLap = 0, lastLap = 0, progress = 0; int lap = 0; bool finished = false; float finishT = 0; float wrongWay = 0, stuck = 0;

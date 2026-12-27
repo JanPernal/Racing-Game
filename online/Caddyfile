@@ -1,0 +1,18 @@
+# Fetches and renews the certificate by itself. x-real-ip is what the limits on sign-ins count by, so a visitor's own one is thrown away.
+{$DOMAIN} {
+	encode
+	header Strict-Transport-Security "max-age=31536000"
+	request_body {
+		max_size 512KB
+	}
+	handle /live {
+		reverse_proxy live:3001 {
+			header_up X-Real-IP {remote_host}
+		}
+	}
+	handle {
+		reverse_proxy web:3000 {
+			header_up X-Real-IP {remote_host}
+		}
+	}
+}

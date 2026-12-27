@@ -1,0 +1,21 @@
+neon-shuto-profile 1
+device aaaa1111
+sum metres aaaa1111 12345.678
+sum metres bbbb2222 800.5
+sum passes bbbb2222 140
+sum wins aaaa1111 1
+sum xp aaaa1111 1136
+sum xp bbbb2222 1478
+low race.ring 288.125
+high score 91000
+high top 311.4
+done kmh300
+done pass100
+done score50k
+done win1
+road 118 fffffffffffffffffffffffffffff3 Beach Road 1
+road 20 ff0ff Closed Road 7
+road 10 fc3 Closed Road 7
+road 103 cfff3000000000000000000000 Kitsune Pass 1
+road 278 fffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000 Shuto Ring 1
+future thing 1 2

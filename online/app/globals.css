@@ -1,0 +1,57 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg: #07090d;
+  --color-panel: #10141c;
+  --color-dim: rgb(255 255 255 / 66%);
+  --color-accent: #ff294d;
+  --color-amber: #ffd140;
+  --font-sans: system-ui, sans-serif;
+  --font-display: "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", Impact, sans-serif;
+}
+
+@layer base {
+  body {
+    @apply bg-bg font-sans text-white antialiased;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-amber);
+    outline-offset: 2px;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+/* headings like the ones in the game */
+@utility heading {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-style: italic;
+  text-transform: uppercase;
+}
+
+progress.level {
+  appearance: none;
+  border: 0;
+  background: rgb(255 255 255 / 15%);
+}
+progress.level::-webkit-progress-bar {
+  background: rgb(255 255 255 / 15%);
+}
+progress.level::-webkit-progress-value {
+  background: var(--color-amber);
+}
+progress.level::-moz-progress-bar {
+  background: var(--color-amber);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,0 +1,13 @@
+neon-shuto-profile 1
+device bbbb2222
+sum metres bbbb2222 800.5
+sum passes bbbb2222 140
+sum xp bbbb2222 1478
+low race.ring 288.125
+high score 91000
+done pass100
+done score50k
+road 118 fffffffffffffffffffffffffffff3 Beach Road 1
+road 278 00000000000000000000cffffffffffffffffffffffff0000000000000000000000000 Shuto Ring 1
+road 10 fc3 Closed Road 7
+future thing 1 2

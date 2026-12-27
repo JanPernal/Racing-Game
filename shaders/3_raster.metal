@@ -56,6 +56,8 @@ static GOut mirrorG(GVary i, thread const Scene& S) {
 // Cars with see-through windows: the panes are left out here and laid over the finished picture by glassFS.
 fragment GOut gFSMirror(GVary i [[stage_in]], SCENE_PARAMS) { SCENE; return mirrorG(i, S); }
 fragment GOut gFSCar(GVary i [[stage_in]], SCENE_PARAMS) { SCENE; if (F.rain > .05 && i.mat == (M_CARBODY | P_WIPER << 8)) discard_fragment(); if (i.mat == (M_CARBODY | P_PAINT << 8) && dot(i.n, F.camPos.xyz - i.wp) < 0) { float3 g = cross(dfdx(i.wp), dfdy(i.wp)); if (dot(g, F.camPos.xyz - i.wp) * dot(g, i.n) < 0) i.mat = M_TRIM | 10 << 8; } return shadeG(i, S); } // the body seen from inside is headlining; in the rain the wipers are drawn on the glass, in motion
+// A player in a menu, or just put on the road: half of the points are left out, others in every picture, and the picture before fills them in.
+fragment GOut gFSGhost(GVary i [[stage_in]], SCENE_PARAMS) { SCENE; if (ign(i.pos.xy, F.frame) > .42) discard_fragment(); return shadeG(i, S); }
 fragment float4 glassFS(GVary i [[stage_in]], SCENE_PARAMS) {
   SCENE; const uint part = i.mat >> 8; float3 nl = normalize(float3(i.ln)), L = i.lp; const bool lens = part == P_LENS; // panes and the clear covers of lamps
   float3 V = normalize(F.camPos.xyz - i.wp), N = normalize(i.n); bool inside = dot(N, V) < 0; if (inside) N = -N; bool side = abs(nl.x) > .5, shield = !side && !lens && nl.z < 0; float a = max(length(fwidth(L)), .0004); float drop = 0, blade = 0, open = 0; float2 tilt = 0;

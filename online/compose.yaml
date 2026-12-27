@@ -1,0 +1,21 @@
+# Everything on one small server: docker compose up -d --build. Only Caddy can be reached from outside.
+services:
+  web:
+    build: { context: ., target: web }
+    restart: unless-stopped
+    env_file: .env
+    environment: { BETTER_AUTH_URL: "https://${DOMAIN:?}", LIVE_URL: "http://live:3001" }
+    volumes: ["data:/data"] # accounts, profiles and their backups: this is what must never be lost
+  live:
+    build: { context: ., target: live }
+    restart: unless-stopped
+    environment: { MAX_PLAYERS: "${MAX_PLAYERS:-5}" }
+    depends_on: [web]
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment: { DOMAIN: "${DOMAIN:?}" }
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "certificates:/data"]
+    depends_on: [web, live]
+volumes: { data: {}, certificates: {} }

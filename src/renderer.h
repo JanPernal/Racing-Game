@@ -6,7 +6,7 @@
 struct Glyph { float u0, v0, u1, v1, w, h, ox, oy, adv; };  // sizes in em
 struct Font { Glyph g[2][128]; };                          // face 0: condensed heavy italic, 1: medium
 struct ParticleGPU { pfloat3 p; float size; pfloat3 v; float life; f4 col; float kind, maxLife, pad0, pad1; };
-struct DrawInst { Instance i; const Model* m; bool low; float radius = 2.8f; int look = 0; }; // look: 1 foliage with cut-out leaves, 2 car with see-through windows, 3 a mark that rays do not meet (these come last)
+struct DrawInst { Instance i; const Model* m; bool low; float radius = 2.8f; int look = 0; }; // look: 1 foliage with cut-out leaves, 2 car with see-through windows, 3 a mark that rays do not meet (these come last), 4 a car that is only half there
 struct Daylight { f4 sun{0, -1, 0, 0}, key{0, 1, 0, .01f}, keyCol{0, 0, 0, 1}, cloudCol{0, 0, 0, 1}, lo{.965f, .99f, 1.045f, 0}, hi{1.02f, 1, .985f, 1.10f}, mid{1, 0, .45f, 0}; }; // see Frame; the values here are a plain night
 struct FrameInput {
   Daylight day;

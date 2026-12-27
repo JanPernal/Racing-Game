@@ -35,6 +35,7 @@ If it runs slowly, press **G** for the next graphics preset.
 - Drive by day and night, in sun, rain, storm and fog.
 - Play with the keyboard, an Xbox or PlayStation controller, or a steering wheel and pedals.
 - Watch replays and take pictures in photo mode.
+- Coming with 0.2.0: points for close overtaking, levels, achievements and a map you discover as you drive. Online play for five is built and waits for its server.
 
 ## Found a bug? Have an idea?
 

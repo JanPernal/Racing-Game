@@ -41,6 +41,14 @@ The title screen offers Shuto Circuit (3 laps), Bayshore Expressway (1 lap), fre
 - `src/renderer.mm`, `shaders/`: the frame. `src/shared.h` is included by both C++ and Metal.
 - `src/game.cpp`: rules, cameras, particles, weather, HUD, menus, map, garage. `src/cinema.cpp`: race intro, replays, photo camera. `src/audio.mm`: sends `synth` to the speakers. `src/main.mm`: window, display modes, input, tools.
 
+## Profile, overtaking, online
+
+- `src/profile.*`: experience, levels, roads found (pieces of 50 m), best times, achievements, and `Overtaking`, the points for close and fast passes: every pass raises the multiplier, the run is banked after 7 s without one and lost in a crash. The profile is text, one fact a line. Two versions always merge: totals count per copy of the game and only grow, bests only get better, unknown lines are kept. New facts must be of the kinds `sum`, `low`, `high` or `done`, or old games and servers cannot merge them.
+- `src/online.*`: account, rankings, other players, races. The system's part is behind `Link`: `net.mm` on the Mac, `net_win.cpp` on Windows. The game never sees a password: it shows a code that is approved on the website. `src/together.cpp` ties this to `Game`.
+- The other players stand in slots of `World` like any car. Who is in a menu, in photo mode or away is a ghost: no collisions, drawn with 42 % of its pixels (`gFSGhost`).
+- `Online::SERVER` is empty, so no online menu leads anywhere until there is a server. `NS_SERVER` and `NS_LIVE` name one for tests; `--online folder` takes the profile and sign-in from that folder.
+- `online/`: the website and the live server, see `online/README.md`.
+
 ## Scans
 
 - `scans/` (620 MB, needed only to rebuild): 39 scans from Poly Haven and ambientCG, all CC0: free for commercial use, no credit needed. The game itself needs only `assets/surfaces` (92 MB) and `assets/models.nsm`.
@@ -195,6 +203,13 @@ One number: `project(NeonShuto VERSION ...)` in `CMakeLists.txt`. The menus (`Ga
 To release, with the owner's yes: raise that number, write a section `## <version>, <date>` in `CHANGELOG.md`, push, start the workflow "Release" by hand once and try its two zips, then push the tag `v<version>`. The workflow builds both downloads, tests them and publishes them with that section as text. Their names never change, so the links in the README (`releases/latest/download/...`) always lead to the newest. A release marked as a pre-release would not count as the latest there.
 
 Reports: `Game::report()` builds the link to the form `.github/ISSUE_TEMPLATE/bug.yml`; its parameters are the ids of the fields (`version`, `system`, `place`), so keep them the same. The window code opens `Game::link`. `docs/images/social.jpg` is the picture for shared links; it only counts once it is uploaded in the settings of the repository on GitHub.
+
+## Status, 2026-12-27 (overtaking, profiles, online, not released)
+
+- New: everything under "Profile, overtaking, online". Two independent reviews (game and server) found 12 and 21 defects. All 12 are fixed; of the server's the points below are left.
+- Passed: map, physics, audio and game tests in the dev build, game and physics tests in the portable one, `--check` (0 of 233,199 blocked, 0 sudden stops), Metal API validation with four others on the road, type check, lint (13 warnings), 16 server tests, the website build, `online_test` with five players and a restart of the live server, the attacks of the review repeated against the fixed server, 429 from the seventh wrong password on. The Windows version links.
+- Left as they are: signing up tells whether an email address has an account; guesses at one password from many addresses are not counted together; a flood of false sign-ins also shuts out honest players behind the same address, not others; five real accounts can fill the server; the sign-in on the Mac is a file only the user can read, not in the Keychain.
+- Not tested: a real server (Docker, Caddy, a domain, mail), delays of a real network, Windows on a real PC, the online menu with a controller only, whether an update of a live database works beyond the one step tried.
 
 ## Status, 2026-12-26, late night (grass, wear, grading, not released)
 

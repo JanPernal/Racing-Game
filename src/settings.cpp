@@ -70,7 +70,7 @@ Settings::Settings() {
     {PAGE_WORLD, "time", "Time of day", "Changing lets the sun rise and set while you drive", {"CHANGING", "SUNRISE", "MORNING", "MIDDAY", "GOLDEN HOUR", "SUNSET", "DUSK", "NIGHT"}, 0},
     {PAGE_WORLD, "day_length", "Length of a day", "How long one full day and night takes while the time is changing", {"12 MIN", "24 MIN", "48 MIN", "96 MIN"}, 1},
     {PAGE_WORLD, "physics", "Physics rate", "Simulation steps per second for every car", {"480 Hz", "960 Hz"}, 0},
-    {PAGE_WORLD, "traffic", "Traffic", "Everyday cars on the roads. Applies the next time you start", {"OFF", "LIGHT", "NORMAL"}, 2},
+    {PAGE_WORLD, "traffic", "Traffic", "Everyday cars on the roads. Applies the next time you start", {"OFF", "LIGHT", "NORMAL", "DENSE"}, 2},
     {PAGE_WORLD, "guidance", "Route guidance", "Line on the small map and turn directions to your destination", ONOFF, 1},
     {PAGE_WORLD, "road_arrows", "Guide on the road", "Shows the way ahead on the road itself", {"OFF", "ON A ROUTE", "ALWAYS"}, 1},
     {PAGE_WORLD, "road_guide", "Guide style", "Arrows: green go, yellow hold, red brake. White line: only the way, and it stays when F1 hides everything else", {"ARROWS", "WHITE LINE"}, 0},
