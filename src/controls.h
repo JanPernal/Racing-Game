@@ -37,5 +37,8 @@ class Devices { // the state of everything that can be pressed, filled in as eve
  private:
   float v[CODES] = {}; bool on[CODES] = {}, hit[CODES] = {}, stale[CODES] = {}; int last = 0, menuKey = 0, sideKey = 0; f2 roll{0, 0}, glide{0, 0}, swipe{0, 0}; double at = 0, repeat = 0; f2 stickWas{0, 0}; std::vector<WheelAxis> axes; uint32_t main = 0; bool steers = false, lever = false, fresh = true; float wasAt = 0, stood = 0; int gate = -2; float gateFor = 0; // fresh: a menu has just opened and stick and triggers have not been let go yet; gateFor: how much longer a gear chosen by key is asked for; main: the wheel itself, whose buttons come first; steers: it moved last; lever: a gear is in
 };
+// Thrustmaster's T300 as its raw reports. Without Thrustmaster's driver it is T_ASLEEP, which also other wheels of theirs are: a PlayStation 3 controller, whose pedals come as buttons and only besides that as values.
+constexpr uint32_t T_ASLEEP = 0x044FB65D, T_PS4 = 0x044FB66D, T_300 = 0x044FB66E, T_300F1 = 0x044FB66F; inline bool isT300(uint32_t id) { return id == T_ASLEEP || id == T_PS4 || id == T_300 || id == T_300F1; }
+bool readT300(Devices& d, uint32_t id, const uint8_t* r, int n); // the wheel and three pedals; false: not a report with those in it
 // PlayStation controllers as their raw reports, for systems whose own interface knows only Xbox ones. False: not a report with buttons in it.
 bool readSony(Devices& d, int product, const uint8_t* r, int n); inline bool isSony(int vendor, int product) { return vendor == 0x054C && (product == 0x05C4 || product == 0x09CC || product == 0x0CE6 || product == 0x0DF2); }

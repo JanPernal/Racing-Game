@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(NeonShuto VERSION 0.1.0 LANGUAGES CXX) # the version of the game: shown in it and used by the release workflow. 0.x is the open beta, see CHANGELOG.md
+project(NeonShuto VERSION 0.2.0 LANGUAGES CXX) # the version of the game: shown in it and used by the release workflow. 0.x is the open beta, see CHANGELOG.md
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # Portable build: the simulation, world, game logic, sound and their tests, without any Apple header. The only choice on other systems.
@@ -30,7 +30,7 @@ if(NS_WORLD_BIG)
 endif()
 set(CORE src/game.cpp src/cinema.cpp src/life.cpp src/together.cpp src/scene.cpp src/world.cpp src/places.cpp src/models.cpp)
 set_source_files_properties(src/game.cpp PROPERTIES COMPILE_DEFINITIONS NS_VERSION="${PROJECT_VERSION}")
-add_library(sim STATIC src/geometry.cpp src/track.cpp src/physics.cpp src/synth.cpp src/settings.cpp src/controls.cpp src/nav.cpp src/profile.cpp src/online.cpp)
+add_library(sim STATIC src/geometry.cpp src/track.cpp src/physics.cpp src/synth.cpp src/settings.cpp src/controls.cpp src/nav.cpp src/profile.cpp src/badges.cpp src/online.cpp)
 if(WIN32)
   target_sources(sim PRIVATE src/math_win.cpp) # in place of the system's functions, see there
   set_source_files_properties(src/math_win.cpp PROPERTIES COMPILE_OPTIONS "-fno-builtin;-ffp-contract=off")

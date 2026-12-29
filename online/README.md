@@ -22,6 +22,8 @@ Needed: a Linux server with 2 GB of memory and Docker, and a domain whose A and 
 
 Caddy fetches the certificate. Players' data is in the volume `data`: `neon.db` and, in `backups/`, 14 daily copies and 14 from before updates. Those are on the same disk, so copy the folder to another place regularly. An update is `git pull` and the second command again; the database is brought up to date when the server starts, after a copy.
 
+`OWNER` in `.env` is the username that may open `/stats`: downloads (read from GitHub once an hour) and the anonymous sums that the game sends. For everybody else that page does not exist.
+
 For players to find the server, `Online::SERVER` in `../src/online.cpp` has to name it (`https://...`) in the version they download.
 
 ## What must stay true

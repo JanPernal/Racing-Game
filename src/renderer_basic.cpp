@@ -9,7 +9,7 @@
 #undef far
 Gpu* gpu = nullptr;
 namespace {
-constexpr uint32_t MAX_COPIES = 160000, MAX_PARTS = 6000, MAX_MARKS = 60000, PAGE_VERTS = 3000000, SHADOW = 2048; constexpr int CASCADES = 3; constexpr float REACH[CASCADES] = {22, 85, 330}, FAR_VIEW = 1400;
+constexpr uint32_t MAX_COPIES = 160000, MAX_PARTS = 6000, MAX_MARKS = 130000, PAGE_VERTS = 3000000, SHADOW = 2048; constexpr int CASCADES = 3; constexpr float REACH[CASCADES] = {22, 85, 330}, FAR_VIEW = 1400;
 struct Copy { f4 m0, m1, m2, tint, extra; }; // rows of the matrix, paint + brake light; extra: x headlights, y wheel speed, z see-through windows, w a car that is only half there
 struct Constants { m4 viewProj, shadowProj[CASCADES]; f4 cam, camRight, camUp, camFwd, sun, key, keyCol, cloudCol, weather, lo, hi, mid, world, misc, screen, speed; };
 struct Page { uint32_t start; int vertices, indices; };       // the world is cut into pages, because Direct3D 11 promises no more than 128 MB for one buffer

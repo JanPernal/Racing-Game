@@ -13,6 +13,8 @@ const STEPS = [
    CREATE TABLE best (user_id TEXT NOT NULL REFERENCES user(id) ON DELETE CASCADE, board TEXT NOT NULL, value REAL NOT NULL, car INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (user_id, board)) STRICT, WITHOUT ROWID;
    CREATE INDEX best_board ON best(board, value);`,
   `ALTER TABLE profile ADD COLUMN room REAL NOT NULL DEFAULT 2000;`, // experience that may still be added at once
+  `CREATE TABLE stat (day TEXT NOT NULL, version TEXT NOT NULL, system TEXT NOT NULL, name TEXT NOT NULL, value INTEGER NOT NULL, PRIMARY KEY (day, version, system, name)) STRICT, WITHOUT ROWID;
+   CREATE TABLE download (day TEXT NOT NULL, release TEXT NOT NULL, file TEXT NOT NULL, total INTEGER NOT NULL, PRIMARY KEY (day, release, file)) STRICT, WITHOUT ROWID;`, // anonymous sums, see stats.ts
 ];
 
 const folder = path.resolve(/*turbopackIgnore: true*/ process.env.DATA_DIR ?? "data");

@@ -28,6 +28,14 @@ G                   next quality preset
 Tab                 frame rate
 All of them can be changed in Settings > Controls.
 
+STEERING WHEEL
+1. Install the maker's driver. Thrustmaster (T300 and others):
+   https://support.thrustmaster.com
+2. A switch on the wheel has to stand at PC before you plug it in. On a T300 without
+   a PC position that is PS3.
+3. In the game: Settings > Controls > Wheel and pedals > Set up everything.
+Wrong way round force: Settings > Controls. If it does not work, send log.txt (below).
+
 IF IT IS SLOW
 Settings > Graphics > DLSS Super Resolution: Quality or Performance (RTX cards),
 otherwise 3D resolution: 67 % or 50 %. Then Detail distance lower.

@@ -1,6 +1,6 @@
 import { getImageProps } from "next/image";
 import type { ComponentProps, ReactNode } from "react";
-import { levelOf } from "@/lib/game";
+import { BANNERS, levelOf, PICTURES } from "@/lib/game";
 
 export const button = "inline-flex min-h-11 items-center justify-center px-5 py-2 font-display text-lg font-bold uppercase italic tracking-wide disabled:opacity-60";
 export const primary = `${button} bg-accent text-bg hover:bg-white`;
@@ -56,3 +56,16 @@ export function Picture({ className, preload, ...image }: { src: string; alt: st
     </picture>
   );
 }
+
+/** A player's picture, by its number in PICTURES. The name of the player always stands beside it. */
+export const Face = ({ picture, className }: { picture: number; className: string }) => <Picture src={`/badges/e-${PICTURES[picture]?.key ?? "fuji"}.svg`} alt="" width={100} height={100} className={className} />;
+
+/** Banner and picture, as in the game's profile. */
+export const Badges = ({ picture, banner }: { picture: number; banner: number }) => (
+  <div className="relative mb-12 max-w-2xl">
+    <Picture src={`/badges/b-${BANNERS[banner]?.key ?? "redfuji"}.svg`} alt={`Banner: ${BANNERS[banner]?.name.toLowerCase() ?? ""}`} width={800} height={200} className="h-auto w-full" preload />
+    <div className="absolute -bottom-8 left-4 w-20 rounded-2xl border-4 border-bg bg-bg sm:w-28">
+      <Picture src={`/badges/e-${PICTURES[picture]?.key ?? "fuji"}.svg`} alt={`Picture: ${PICTURES[picture]?.name.toLowerCase() ?? ""}`} width={112} height={112} className="h-auto w-full" preload />
+    </div>
+  </div>
+);

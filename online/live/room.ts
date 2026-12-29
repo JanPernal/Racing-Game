@@ -37,7 +37,7 @@ export class Room {
     if (this.players.size >= this.max) return null;
     let id = 1;
     while (this.players.has(id)) id++;
-    const p: Player = { ...who, id, out, look: "0 0 0", x: 0, y: -400, z: 0, at: this.now(), quota: new Map(), bad: 0 };
+    const p: Player = { ...who, id, out, look: "0 0 0 0 0", x: 0, y: -400, z: 0, at: this.now(), quota: new Map(), bad: 0 };
     out.text(`hello ${id} ${this.now()} ${this.max}`);
     for (const o of this.players.values()) out.text(this.card(o));
     this.players.set(id, p);
@@ -70,10 +70,10 @@ export class Room {
     const p = this.players.get(id);
     if (!p) return false;
     if (!this.allowed(p, "text", 20)) return ++p.bad < 100;
-    const [word, a, b, c] = line.split(" ");
+    const [word, a, b, c, d = "0", e = "0"] = line.split(" ");
     if (word === "ping" && /^\d{1,15}$/.test(a ?? "")) p.out.text(`pong ${a} ${this.now()}`);
-    else if (word === "look" && [a, b, c].every((v) => /^\d{1,2}$/.test(v ?? ""))) {
-      p.look = `${a} ${b} ${c}`;
+    else if (word === "look" && [a, b, c, d, e].every((v) => /^\d{1,2}$/.test(v ?? ""))) {
+      p.look = `${a} ${b} ${c} ${d} ${e}`; // car, paint, glow, and since 0.2.0 picture and banner. Older games send three and read three
       this.tell(`look ${id} ${p.look}`, id);
     } else if (word === "race" && (a === "circuit" || a === "ring")) {
       if (!this.race && this.players.size > 1) {

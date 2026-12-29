@@ -1,8 +1,11 @@
 #include "online.h"
+#include "badges.h"
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <sstream>
-const char* const Online::SERVER = "";
+#include <ctime>
+const char* const Online::SERVER = "https://oroshisummit.duckdns.org";
 enum { CODE, TOKEN, ME, SYNC, RUN, RESULT, BYE, RANKS = 16 }; /* and one for each ranking */ enum { STATE = 1, TRAFFIC = 2 }; enum { AWAY = 1, BRAKE = 2, RACING = 4, REVERSE = 8 }; static constexpr size_t STATE_SIZE = 48, CAR_SIZE = 28; static constexpr float LAND = 3700;
 static const char* const BOARD[4] = {"race.ring", "race.circuit", "score", "xp"};
 static bool plain(const std::string& s, size_t most = 64) { return !s.empty() && s.size() <= most && std::all_of(s.begin(), s.end(), [](char c) { return isalnum(uint8_t(c)) || c == '_' || c == '-'; }); }
@@ -13,6 +16,27 @@ static bool safe(const std::string& u) { // passwords and sign-ins never travel 
   if (u.rfind("https://", 0) == 0) return u.size() > 8; for (const char* h : {"http://localhost", "http://127.0.0.1"}) if (u.rfind(h, 0) == 0) { const std::string r = u.substr(strlen(h)); return r.empty() || r[0] == ':' || r[0] == '/'; } return false; }
 static bool good(f3 p, f3 v) { return std::isfinite(p.x + p.y + p.z + v.x + v.y + v.z) && fabsf(p.x) < LAND && fabsf(p.z) < LAND && fabsf(p.y) < 2000 && simd_length(v) < 200; }
 template <class T> static T get(const std::string& d, size_t at) { T v; memcpy(&v, d.data() + at, sizeof v); return v; } template <class T> static void put(std::string& d, size_t at, T v) { memcpy(&d[at], &v, sizeof v); }
+
+// ---------------------------------------------------------------- statistics
+static constexpr int TALLY = -7; // the number of the question, apart from those of the account
+void Tally::open(const std::string& path, int64_t now) {
+  file = path; std::string line, w, k; std::ifstream in(file); while (std::getline(in, line)) { std::istringstream l(line); int n = 0; int64_t d = 0; if (!(l >> w)) continue; if (w == "last" && l >> d) last = std::min(d, now / 86400); else if (w == "running") running = true; else if (w == "wait" && l >> k >> n && plain(k, 16) && n > 0 && n < 1000000 && waiting.size() < 64) waiting[k] = n; }
+  in.close(); fresh = last < 0; if (!on) { if (!waiting.empty()) { waiting.clear(); save(); } return; } if (running) waiting["unclean"]++; running = true; add("open"); }
+void Tally::add(const std::string& what, int n) { if (!on || file.empty()) return; waiting[what] += n; save(); }
+void Tally::close() { if (file.empty() || !running) return; running = false; save(); }
+bool Tally::save() const { const std::string t = file + ".new"; { std::ofstream o(t); o << "last " << last << "\n"; if (running) o << "running\n"; if (on) for (auto& [k, n] : waiting) o << "wait " << k << " " << n << "\n"; if (!o.flush()) return false; } std::error_code e; std::filesystem::rename(t, file, e); return !e; }
+std::string Tally::body(const std::string& version, int64_t now) {
+  if (file.empty()) return ""; if (!on) { if (!waiting.empty()) { waiting.clear(); save(); } return ""; }
+  auto month = [](int64_t d) { const time_t s = time_t(d * 86400); const std::tm* t = std::gmtime(&s); return t ? t->tm_year * 12 + t->tm_mon : 0; }; const int64_t today = now / 86400; // in UTC, like the server
+  if (today > last) { waiting["day"] = 1; if (last < 0 || (today + 3) / 7 != (last + 3) / 7) /* weeks begin on Monday */ waiting["week"] = 1; if (last < 0 || month(today) != month(last)) waiting["month"] = 1; if (last < 0) waiting["new"] = 1; last = today; }
+  if (waiting.empty() || !save()) return ""; /* what cannot be remembered would be counted again at every start */ sent = waiting; std::string s = "stats 1\nversion " + version + "\nsystem ";
+#ifdef _WIN32
+  s += "windows\n";
+#else
+  s += "mac\n";
+#endif
+  for (auto& [k, n] : sent) s += k + " " + std::to_string(n) + "\n"; return s; }
+void Tally::answer(int status) { if (status == 200 || status == 400) for (auto& [k, n] : sent) if (auto i = waiting.find(k); i != waiting.end() && (i->second -= n) <= 0) waiting.erase(i); sent.clear(); if (!file.empty()) save(); } // 400: the server will never take it
 
 void Online::start(std::unique_ptr<Link> l, const std::string& home) {
   link = std::move(l); web = SERVER; wire.clear(); if (const char* e = getenv("NS_SERVER")) web = e; if (const char* e = getenv("NS_LIVE")) wire = e;
@@ -35,13 +59,14 @@ void Online::answer(const Link::Reply& r, Profile& p) {
   else if (kind == SYNC) { syncing = false; if (Profile o; ok && p.owner == user && o.parse(r.body) && o.owner == user) { const int was = p.version; p.merge(o); sent = was == sending ? p.version : -1; } else syncAt = time + 60; }
   else if (kind == RUN) { if (std::string id; ok && in >> word >> id && word == "run" && plain(id)) { run = id; if (held) { held = false; finish(heldValue, heldCar, heldCars); } } else running = held = false; }
   else if (kind == RESULT) { int rank = 0, best = 0; if (ok && in >> word >> rank >> best && word == "rank" && rank > 0) { tables.clear(); if (best) p.news.push_back({"WORLD RANKING", "You are number " + std::to_string(rank) + (rank == 1 ? ", ahead of everybody" : ""), 0}); } }
-  else if (kind >= RANKS && kind < RANKS + 4) { Table& t = tables[BOARD[kind - RANKS]]; if (!ok) return; t.places.clear(); t.here = true; std::string line; while (std::getline(in, line)) { std::istringstream l(line); Place q{}; if (!(l >> word)) continue; if (word == "own") l >> t.own; else if (word == "place" && l >> q.rank >> q.name >> q.level >> q.value >> q.car && plain(q.name, 20) && t.places.size() < 50) t.places.push_back(q); } } }
+  else if (kind >= RANKS && kind < RANKS + 4) { Table& t = tables[BOARD[kind - RANKS]]; if (!ok) return; t.places.clear(); t.here = true; std::string line; while (std::getline(in, line)) { std::istringstream l(line); Place q{}; if (!(l >> word)) continue; if (word == "own") l >> t.own; else if (word == "place" && l >> q.rank >> q.name >> q.level >> q.value >> q.car && plain(q.name, 20) && t.places.size() < 50) { if (int e = 0; l >> e && e >= 0 && size_t(e) < badges(false).size()) q.icon = e; t.places.push_back(q); } } } }
 const Online::Table& Online::table(const std::string& board) { Table& t = tables[board]; if (sign == IN && link && time - t.asked > 30) for (int k = 0; k < 4; k++) if (board == BOARD[k]) { t.asked = time; ask(RANKS + k, "GET", "/api/game/rankings?board=" + board); } return t; }
 void Online::begin(const std::string& board) { run.clear(); held = false; running = sign == IN && link; if (running) ask(RUN, "POST", "/api/game/runs", board); }
 void Online::finish(double value, int car, int cars) { if (!running) return; if (run.empty()) { held = true; heldValue = value; heldCar = car; heldCars = cars; return; } char b[160]; snprintf(b, 160, "%s %.3f %d %d", run.c_str(), value, car, cars); ask(RESULT, "POST", "/api/game/results", b); run.clear(); running = false; }
 
 void Online::update(double now, Profile& p) {
-  time = now; if (!possible()) return; Link::Reply r; while (link->reply(r)) answer(r, p); Link::Event e; while (link->next(e)) { if (e.kind == e.TEXT) heard(e.data); else if (e.kind == e.BYTES) bytes(e.data); else if (e.kind == e.CLOSED) { const bool was = live; gone(); opening = false; retryAt = time + std::min(30, 2 << std::min(tries, 4)); if (e.code == 4003) { wanted = false; note = "The road is full. Try again later."; } else if (e.code == 4001) { wanted = false; note = "You are driving online on another computer."; } else if (e.code == 4002) { wanted = false; note = "You were away for a while."; } else if (e.code == 426) { wanted = false; note = "This version of the game is too old or too new for the server."; } else if (e.code == 401) { wanted = false; checkAt = 0; } else if (wanted) note = was ? "Connection lost. Trying again..." : "The server does not answer. Trying again..."; } }
+  time = now; if (!possible()) return; Link::Reply r; while (link->reply(r)) if (r.id == TALLY) { telling = false; tally.answer(r.status); } else answer(r, p); Link::Event e; while (link->next(e)) { if (e.kind == e.TEXT) heard(e.data); else if (e.kind == e.BYTES) bytes(e.data); else if (e.kind == e.CLOSED) { const bool was = live; gone(); opening = false; retryAt = time + std::min(30, 2 << std::min(tries, 4)); if (e.code == 4003) { wanted = false; note = "The road is full. Try again later."; } else if (e.code == 4001) { wanted = false; note = "You are driving online on another computer."; } else if (e.code == 4002) { wanted = false; note = "You were away for a while."; } else if (e.code == 426) { wanted = false; note = "This version of the game is too old or too new for the server."; } else if (e.code == 401) { wanted = false; checkAt = 0; } else if (wanted) note = was ? "Connection lost. Trying again..." : "The server does not answer. Trying again..."; } }
+  if (tallyAt < 0) tallyAt = time + (tally.fresh ? 60 : 5); /* the first time there is a minute to read about it and switch it off */ if (time > tallyAt && !telling) { tallyAt = time + 600; if (const std::string s = tally.body(version, int64_t(std::time(nullptr))); !s.empty()) { telling = true; link->ask(TALLY, "POST", web + "/api/game/stats", "", s, false); } } // without the sign-in: the server cannot tell whose numbers these are
   if (sign == WAITING) { if (time > until) { out(); note = "The code is too old. Try again."; } else if (!asking && time > nextAsk) { asking = true; ask(TOKEN, "POST", "/api/auth/device/token", "{\"grant_type\":\"urn:ietf:params:oauth:grant-type:device_code\",\"device_code\":\"" + device + "\",\"client_id\":\"neon-shuto-game\"}", true); } }
   if (sign != IN) return; if (!checking && time > checkAt) { checking = true; ask(ME, "GET", "/api/game/me"); }
   if (!changed && p.owner == user && !syncing && p.version != sent && time > syncAt + (soon ? 5 : 60)) { syncing = true; soon = false; syncAt = time; sending = p.version; ask(SYNC, "POST", "/api/game/profile", p.text()); }
@@ -49,15 +74,15 @@ void Online::update(double now, Profile& p) {
   if (live && time > pingAt) { pingAt = time + (pings++ < 5 ? .3 : 3); char b[48]; snprintf(b, 48, "ping %.0f", time * 1000); link->send(b, true); }
   for (auto i = streets.begin(); i != streets.end();) if (time - i->second.heard > 1) i = streets.erase(i); else ++i; }
 // ---------------------------------------------------------------- the others
-void Online::join() { if (sign != IN || wanted) return; wanted = true; tries = 0; retryAt = 0; note.clear(); }
+void Online::join() { if (sign != IN || wanted) return; wanted = true; met = false; tries = 0; retryAt = 0; note.clear(); }
 void Online::leave() { wanted = opening = false; if (link) link->close(); gone(); }
 void Online::gone() { live = false; me = 0; rivals.clear(); states.clear(); streets.clear(); race = {}; trips.clear(); }
 void Online::say(const std::string& line) { if (live) link->send(line, true); }
-void Online::look(int car, int paint, int glow) { char b[48]; snprintf(b, 48, "look %d %d %d", car, paint, glow); if (lookLine != b) { lookLine = b; say(b); } }
+void Online::look(int car, int paint, int glow, int icon, int banner) { char b[64]; snprintf(b, 64, "look %d %d %d %d %d", car, paint, glow, icon, banner); if (lookLine != b) { lookLine = b; say(b); } }
 double Online::when(uint32_t ms) const { return clock() / 1000 - double(int32_t(uint32_t(uint64_t(clock())) - ms)) / 1000; } // the packets carry only the lower half of the clock
 void Online::heard(const std::string& line) {
-  std::istringstream in(line); std::string w; in >> w; int id = 0; auto look = [&](Rival& r) { int c = 0, q = 0, g = 0; if (in >> c >> q >> g; c >= 0 && c < CAR_TYPES && q >= 0 && g >= 0) { r.car = c; r.paint = q; r.glow = g; } };
-  if (w == "hello") { double t = 0; int n = 5; if (!(in >> id >> t >> n) || !(fabs(t) < 1e14)) return; gone(); me = id; most = std::clamp(n, 1, OTHERS + 1); offset = t - time * 1000; live = true; opening = false; tries = pings = 0; pingAt = 0; note.clear(); const std::string l = lookLine; if (!l.empty()) say(l); }
+  std::istringstream in(line); std::string w; in >> w; int id = 0; auto look = [&](Rival& r) { int c = 0, q = 0, g = 0; if (in >> c >> q >> g; c >= 0 && c < CAR_TYPES && q >= 0 && g >= 0) { r.car = c; r.paint = q; r.glow = g; int e = 0, b = 0; const bool both = bool(in >> e >> b); r.icon = both && e > 0 && size_t(e) < badges(false).size() ? e : 0; r.banner = both && b > 0 && size_t(b) < badges(true).size() ? b : 0; } }; /* a picture that this version does not have yet: the first one */
+  if (w == "hello") { double t = 0; int n = 5; if (!(in >> id >> t >> n) || !(fabs(t) < 1e14)) return; gone(); me = id; most = std::clamp(n, 1, OTHERS + 1); offset = t - time * 1000; live = true; if (!met) { met = true; tally.add("online"); } /* once, however often the connection breaks */ opening = false; tries = pings = 0; pingAt = 0; note.clear(); const std::string l = lookLine; if (!l.empty()) say(l); }
   else if (!live) return;
   else if (w == "pong") { double a = 0, b = 0; if (!(in >> a >> b) || !(fabs(a) + fabs(b) < 1e14)) return; const double trip = time * 1000 - a; if (trip < 0 || trip > 5000) return; trips.push_back({trip, b + trip / 2 - time * 1000}); if (trips.size() > 8) trips.erase(trips.begin()); offset = std::min_element(trips.begin(), trips.end())->second; } // the quickest answer knows the time best
   else if (w == "join") { Rival r; if (in >> r.id >> r.name >> r.level; !plain(r.name, 20) || r.id < 1 || r.id > 250 || r.id == me || (rivals.size() >= size_t(OTHERS) && !rivals.count(r.id))) return; look(r); rivals[r.id] = r; states.erase(r.id); told.push_back({r.name, "is on the road, level " + std::to_string(r.level)}); }
@@ -70,7 +95,7 @@ static void putQ(std::string& d, size_t at, simd_quatf q) { for (size_t k = 0; k
 static bool getQ(const std::string& d, size_t at, simd_quatf& q) { f4 v; for (size_t k = 0; k < 4; k++) v[int(k)] = float(get<int16_t>(d, at + 2 * k)) / 32767; const float l = simd_length(v); if (l < .5f) return false; q.vector = v / l; return true; }
 void Online::bytes(const std::string& d) {
   if (d.size() < 8 || !live) return; const int id = uint8_t(d[3]); auto r = rivals.find(id); if (r == rivals.end()) return; const double at = when(get<uint32_t>(d, 4)); if (fabs(at - clock() / 1000) > 5) return;
-  if (d[0] == STATE && d.size() == STATE_SIZE) { State s; s.at = at; s.p = V3(get<float>(d, 8), get<float>(d, 12), get<float>(d, 16)); s.v = V3(get<float>(d, 28), get<float>(d, 32), get<float>(d, 36)); s.turn = get<float>(d, 40); if (!good(s.p, s.v) || !std::isfinite(s.turn) || !getQ(d, 20, s.q)) return; s.turn = clampf(s.turn, -6, 6); s.flags = uint8_t(d[1]); s.gear = int8_t(d[2]); s.steer = float(int8_t(d[44])) / 127 * .7f; s.rpm = float(uint8_t(d[45])) * 40; s.fresh = true; State& o = states[id]; if (o.at > s.at) return; o = s; r->second.heard = time; r->second.p = s.p; r->second.away = s.flags & AWAY; r->second.racing = s.flags & RACING; }
+  if (d[0] == STATE && d.size() == STATE_SIZE) { State s; s.at = at; s.p = V3(get<float>(d, 8), get<float>(d, 12), get<float>(d, 16)); s.v = V3(get<float>(d, 28), get<float>(d, 32), get<float>(d, 36)); s.turn = get<float>(d, 40); if (!good(s.p, s.v) || !std::isfinite(s.turn) || !getQ(d, 20, s.q)) return; s.turn = clampf(s.turn, -6, 6); s.flags = uint8_t(d[1]); s.gear = int8_t(d[2]); s.steer = float(int8_t(d[44])) / 127 * .7f; s.rpm = float(uint8_t(d[45])) * 40; s.fresh = true; State& o = states[id]; if (o.at > s.at) return; o = s; r->second.heard = time; r->second.p = s.p; r->second.f = simd_act(s.q, V3(0, 0, -1)); r->second.away = s.flags & AWAY; r->second.racing = s.flags & RACING; }
   else if (d[0] == TRAFFIC) { const size_t n = uint8_t(d[1]); if (d.size() != 8 + n * CAR_SIZE) return; for (size_t k = 0; k < n; k++) { const size_t o = 8 + k * CAR_SIZE; Street s; s.at = at; s.heard = time; s.p = V3(get<float>(d, o + 4), get<float>(d, o + 8), get<float>(d, o + 12)); s.v = V3(get<int16_t>(d, o + 18), get<int16_t>(d, o + 20), get<int16_t>(d, o + 22)) / 100.f; if (!good(s.p, s.v)) continue; s.q = simd_mul(simd_quaternion(float(get<int16_t>(d, o + 16)) / 10000, V3(0, 1, 0)), simd_quaternion(float(get<int16_t>(d, o + 24)) / 10000, V3(1, 0, 0))); s.flags = uint8_t(d[o + 1]); s.body = get<uint16_t>(d, o + 2); s.color = get<uint16_t>(d, o + 26); s.fresh = true; Street& old = streets[id << 8 | uint8_t(d[o])]; if (old.at > s.at) continue; s.slot = old.slot; old = s; } if (streets.size() > 1024) streets.clear(); } }
 
 int Online::near(f3 p, float range, bool street) const { int n = 0; for (auto& r : rivals) if (!street || (!r.second.racing && streets.lower_bound(r.first << 8) != streets.lower_bound((r.first + 1) << 8))) n += time - r.second.heard < 2 && simd_distance(r.second.p, p) < range; return n; }

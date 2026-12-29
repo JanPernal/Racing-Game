@@ -3,9 +3,9 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { cache } from "react";
 import { USERNAME } from "@/components/site";
-import { Level, Page, Stat } from "@/components/ui";
-import { formatTime, GOALS, MAP } from "@/lib/game";
-import { publicPlayer } from "@/lib/players";
+import { Badges, Level, Page, Picture, Stat } from "@/components/ui";
+import { BANNERS, formatTime, GOALS, MAP, PICTURES } from "@/lib/game";
+import { publicPlayer, worn } from "@/lib/players";
 import { namedRoads, pieces, sum } from "@/lib/profile";
 
 type Props = { params: Promise<{ name: string }> };
@@ -32,6 +32,7 @@ export default async function Player({ params }: Props) {
   const percent = Math.min(100, (100 * pieces(profile)) / MAP.pieces);
   return (
     <Page title={name}>
+      <Badges {...worn(profile)} />
       <p className="-mt-4 mb-6 text-dim">Driving since {since.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}</p>
       <div className="max-w-md">
         <Level xp={sum(profile, "xp")} />
@@ -44,6 +45,8 @@ export default async function Player({ params }: Props) {
         <Stat label="Top speed" value={top === undefined ? "None yet" : `${Math.round(top)} km/h`} />
         <Stat label="Overtakes" value={total("passes")} />
         <Stat label="Close overtakes" value={total("close")} />
+        <Stat label="Drifted" value={`${(sum(profile, "driftm") / 1000).toFixed(1)} km`} />
+        <Stat label="Longest drift" value={`${Math.round(profile.high.get("drift") ?? 0).toLocaleString("en")} m`} />
         <Stat label="Crashes" value={total("crashes")} />
         <Stat label="Races" value={total("races")} />
         <Stat label="Wins" value={total("wins")} />
@@ -61,15 +64,21 @@ export default async function Player({ params }: Props) {
       <h2 className="heading mt-10 mb-3 text-2xl">Achievements: {GOALS.filter((g) => profile.done.has(g.key)).length} of {GOALS.length}</h2>
       <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {GOALS.map((g) => {
-          const earned = profile.done.has(g.key);
+          const earned = profile.done.has(g.key), dark = g.secret && !earned;
+          const rewards = [...PICTURES.map((b) => ({ ...b, file: `e-${b.key}` })), ...BANNERS.map((b) => ({ ...b, file: `b-${b.key}` }))].filter((b) => b.goal === g.key);
           return (
             <li key={g.key} className={`border p-3 ${earned ? "border-amber bg-panel" : "border-white/15"}`}>
-              <h3 className={`heading text-lg ${earned ? "" : "text-dim"}`}>{g.name}</h3>
-              <p className="text-sm text-dim">{g.how}</p>
+              <h3 className={`heading text-lg ${earned ? "" : "text-dim"}`}>{dark ? "Hidden" : g.name}</h3>
+              <p className="text-sm text-dim">{dark ? "Nobody tells you what it takes." : g.how}</p>
               <p className="mt-1 text-sm">
                 <span className="text-amber">{g.xp.toLocaleString("en")} XP</span>
                 <span className="text-dim">, {earned ? "earned" : "not earned yet"}</span>
               </p>
+              {!dark && rewards.length > 0 && (
+                <p className="mt-2 flex items-center gap-2">
+                  {rewards.map((b) => <Picture key={b.file} src={`/badges/${b.file}.svg`} alt={`Reward: ${b.name.toLowerCase()}`} width={b.file.startsWith("b-") ? 160 : 40} height={40} className={`h-10 w-auto ${earned ? "" : "opacity-40"}`} />)}
+                </p>
+              )}
             </li>
           );
         })}

@@ -118,3 +118,13 @@ test("nobody can put cars in front of a player far away", () => {
   room.bytes(a.id, cars(2000));
   assert.equal(b.packets.length, had + 1);
 });
+test("pictures and banners are passed on, and games that know none still fit in", () => {
+  const { room, enter } = setup(), a = enter("a"), b = enter("b");
+  room.text(a.id, "look 1 2 3 14 5");
+  assert.equal(b.lines.at(-1), "look 1 1 2 3 14 5");
+  room.text(b.id, "look 4 5 6");
+  assert.equal(a.lines.at(-1), "look 2 4 5 6 0 0");
+  room.text(a.id, "look 1 2 3 999 5");
+  assert.equal(b.lines.at(-1), "look 1 1 2 3 14 5");
+  assert.equal(enter("c").lines.find((l) => l.startsWith("join 1")), "join 1 a 3 1 2 3 14 5");
+});

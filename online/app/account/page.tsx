@@ -4,10 +4,11 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { one } from "@/components/site";
-import { Level, link, Page, secondary, Stat } from "@/components/ui";
+import { Badges, Level, link, Page, secondary, Stat } from "@/components/ui";
 import { auth } from "@/lib/auth";
-import { currentUser, nameOf, profileOf } from "@/lib/players";
+import { currentUser, nameOf, profileOf, worn } from "@/lib/players";
 import { sum } from "@/lib/profile";
+import { isOwner } from "@/lib/stats";
 import { signOut, signOutEverywhere, signOutSession } from "./actions";
 import { DeleteForm, PasswordForm } from "./forms";
 
@@ -43,6 +44,8 @@ export default async function Account({ searchParams }: { searchParams: Promise<
       <div className="space-y-12">
         <section aria-labelledby="you" className="space-y-4">
           <h2 id="you" className="heading text-2xl break-words">{name}</h2>
+          <Badges {...worn(profile)} />
+          <p className="text-dim">Change your picture and banner in the game, under PROFILE.</p>
           <div className="max-w-md">
             <Level xp={sum(profile, "xp")} />
           </div>
@@ -54,6 +57,11 @@ export default async function Account({ searchParams }: { searchParams: Promise<
           <p>
             <Link className={link} href={`/players/${name}`}>Your public profile</Link>
           </p>
+          {isOwner(user) && (
+            <p>
+              <Link className={link} href="/stats">Statistics of the game</Link>
+            </p>
+          )}
         </section>
 
         <section aria-labelledby="signed-in" className="space-y-4">

@@ -73,8 +73,15 @@ int Wheeling::learn(int r, const std::vector<WheelAxis>& a, const std::vector<Wh
 int Wheeling::press(int r, const std::vector<WheelAxis>& a, Press& p) {
   for (auto& q : a) { WheelAxis* c = nullptr; for (auto& w : p.calm) if (w.dev == q.dev && w.axis == q.axis) c = &w; if (!c) { p.calm.push_back(q); continue; } if (!c->moved && q.moved) { *c = q; continue; } // the first report after a guess
     if (of[R_STEER].dev == q.dev && of[R_STEER].axis == q.axis) continue; if (fabsf(q.v - c->v) > std::max(.35f, fabsf(p.peak))) p.dev = q.dev, p.axis = q.axis, p.peak = q.v - c->v; }
-  if (p.axis < 0) return -1; for (auto& q : a) if (q.dev == p.dev && q.axis == p.axis) for (auto& c : p.calm) if (c.dev == q.dev && c.axis == q.axis) { if (fabsf(q.v - c.v) > fabsf(p.peak) * .3f) return -1; int was = ROLES; for (int k = 1; k < ROLES; k++) if (k != r && of[k].dev == q.dev && of[k].axis == q.axis && (of[k].full - of[k].rest) * p.peak > 0) of[k] = {}, was = k; of[r] = {q.dev, q.axis, c.v, c.v + p.peak, 0}; return was; }
+  if (p.axis < 0) return -1; for (auto& q : a) if (q.dev == p.dev && q.axis == p.axis) for (auto& c : p.calm) if (c.dev == q.dev && c.axis == q.axis) { if ((q.v - c.v) / p.peak > .3f) return -1; const float full = c.v + p.peak; if ((q.v - c.v) / p.peak < 0) c.v = q.v; /* it was on its way already when first seen: this is where it rests */ int was = ROLES; for (int k = 1; k < ROLES; k++) if (k != r && of[k].dev == q.dev && of[k].axis == q.axis && (of[k].full - of[k].rest) * p.peak > 0) of[k] = {}, was = k; of[r] = {q.dev, q.axis, c.v, full, 0}; return was; }
   p = Press(); return -1; }
+
+bool readT300(Devices& d, uint32_t id, const uint8_t* r, int n) { // where things stand is known from Linux's hid-tmff2 and, for the sleeping wheel, from Thrustmaster4Mac
+  auto two = [&](int k) { return float(r[k] | r[k + 1] << 8); }; auto put = [&](float steer, float brake, float gas) { d.axis(id, 1001, steer); d.axis(id, 1002, brake); d.axis(id, 1003, gas); };
+  if (id == T_ASLEEP && n >= 19) { put(float(r[3]) / 255, float(r[17]) / 255, float(r[18]) / 255); return true; }
+  if ((id == T_300 || id == T_300F1) && n >= 9 && r[0] == 7) { put(two(1) / 65535, two(3) / 1023, two(5) / 1023); d.axis(id, 1004, two(7) / 1023); return true; }
+  if (id == T_PS4 && n >= 51 && r[0] == 1) { put(two(43) / 65535, two(47) / 65535, two(45) / 65535); d.axis(id, 1004, two(49) / 65535); return true; }
+  return false; }
 
 bool readSony(Devices& d, int product, const uint8_t* r, int n) {
   const bool five = product == 0x0CE6 || product == 0x0DF2; const uint8_t* s; int buttons, lt, rt; // sticks, then where the rest stands behind them

@@ -13,7 +13,7 @@ The app is self-contained and runs from any drive. Only the settings (a small te
 
 Default controls: the table in [README](../README.md). `src/controls.*` holds them: the window code of each system only reports codes (`Devices::key`, `set`, `stick`, `move`), and `Devices::read` turns them into `Input` with the player's bindings and dead zones. Menu navigation is fixed.
 F9 shows debug views. The Mac reads every controller through Game Controller and shakes it through Core Haptics; Windows uses XInput for Xbox and Raw Input with `readSony` for PlayStation controllers (no vibration there).
-Steering wheels: `Wheeling` in `controls.*` learns which axis is what (`wheel_axis.*` in the settings file, `--ui wheel` shows the screen); the window code delivers raw axes, IOKit HID on the Mac, DirectInput 8 on Windows. Force comes from `Car::align` (the pull of the front tyres). On the Mac only the older Logitech wheels take force commands.
+Steering wheels: `Wheeling` in `controls.*` learns which axis is what (`wheel_axis.*` in the settings file, `--ui wheel` shows the screen); the window code delivers raw axes, IOKit HID on the Mac, DirectInput 8 on Windows. Force comes from `Car::align` (the pull of the front tyres). On the Mac the older Logitech wheels and the T300 take force commands. A T300 without a driver is `T_ASLEEP`: `wake` in `main.mm` switches it over, and if that fails `readT300` still finds the pedals. Written from the sources of Linux's drivers, not yet tried on a real T300. `--pads 60` prints what a connected wheel sends.
 The title screen offers Shuto Circuit (3 laps), Bayshore Expressway (1 lap), free roam, the garage (10 cars, 9 paints, 8 colours of underglow; `CarType::paint` is the colour a car is put in when it is chosen, `Game::wore` the one to go back to), the map and settings.
 
 ## Layout
@@ -43,11 +43,15 @@ The title screen offers Shuto Circuit (3 laps), Bayshore Expressway (1 lap), fre
 
 ## Profile, overtaking, online
 
-- `src/profile.*`: experience, levels, roads found (pieces of 50 m), best times, achievements, and `Overtaking`, the points for close and fast passes: every pass raises the multiplier, the run is banked after 7 s without one and lost in a crash. The profile is text, one fact a line. Two versions always merge: totals count per copy of the game and only grow, bests only get better, unknown lines are kept. New facts must be of the kinds `sum`, `low`, `high` or `done`, or old games and servers cannot merge them.
+- `src/profile.*`: experience, levels, roads found (pieces of 50 m), best times, achievements, and `Overtaking`, the points for close and fast passes: every pass raises the multiplier, the run is banked after 7 s without one and lost in a crash. Drifts count the same way: over 12 degrees of slip and 32 km/h, from 0.6 s on, and only over ground not already drifted over in the same run, so circles are worth nothing. `S_POINTS` and `S_VPOINTS` switch the points and their sound off; achievements still count. The profile is text, one fact a line. Two versions always merge: totals count per copy of the game and only grow, bests only get better, unknown lines are kept. New facts must be of the kinds `sum`, `low`, `high` or `done`, or old games and servers cannot merge them.
+- Achievements are `Profile::goals()`, repeated in `online/lib/game.ts` (a test compares them). `secret` ones show as HIDDEN until done; `Game::feat` measures what goes on for a while (pushed by a train, in the air, on the roof, backwards).
+- `src/badges.*`: the pictures and banners, drawn by code as triangles. A badge's place in its list is its number for other players and the server: new ones only at the end. What is worn is the fact `high wear`. After a change: `build/game_test --badges online/public/badges`, and the lists in `online/lib/game.ts`. All of a page of banners needs up to 130000 corners (`MAX_UI`, `MAX_MARKS`).
+- `look` carries car, paint, glow, picture and banner; games before 0.2.0 send and read three. Others on the map come from `Online::rivals`, not from the cars, so they show in every menu. `Game::chase` keeps a route to one of them up to date.
 - `src/online.*`: account, rankings, other players, races. The system's part is behind `Link`: `net.mm` on the Mac, `net_win.cpp` on Windows. The game never sees a password: it shows a code that is approved on the website. `src/together.cpp` ties this to `Game`.
 - The other players stand in slots of `World` like any car. Who is in a menu, in photo mode or away is a ghost: no collisions, drawn with 42 % of its pixels (`gFSGhost`).
-- `Online::SERVER` is empty, so no online menu leads anywhere until there is a server. `NS_SERVER` and `NS_LIVE` name one for tests; `--online folder` takes the profile and sign-in from that folder.
+- `Online::SERVER` names the test server. `NS_SERVER` and `NS_LIVE` name one for tests; `--online folder` takes the profile and sign-in from that folder.
 - `online/`: the website and the live server, see `online/README.md`.
+- Anonymous statistics: `Tally` in `src/online.*` keeps sums in `statistics.txt` beside the settings and sends them every 10 minutes, without the sign-in. The file remembers the last day it counted, so the server is told "first start this week" and never who it was. Only a real window counts (`Game::intros`), no tool or test. New names go into `online/lib/tally.ts` too, and what is sent must match the privacy page.
 
 ## Scans
 
@@ -204,14 +208,29 @@ To release, with the owner's yes: raise that number, write a section `## <versio
 
 Reports: `Game::report()` builds the link to the form `.github/ISSUE_TEMPLATE/bug.yml`; its parameters are the ids of the fields (`version`, `system`, `place`), so keep them the same. The window code opens `Game::link`. `docs/images/social.jpg` is the picture for shared links; it only counts once it is uploaded in the settings of the repository on GitHub.
 
-## Status, 2026-12-27 (overtaking, profiles, online, not released)
+## Status, 2026-12-28 (test server, statistics, released with 0.2.0)
+
+- New: a test server with Docker and Caddy runs, and `online_test` passed against it over the internet, with a restart of the live server. Anonymous statistics with a page for the owner at `/stats` (`OWNER` in `.env`).
+- Passed: the four tests, 20 server tests, type check, lint, and the statistics from the game's own code to the page on a local server.
+- An independent review of the statistics found eight defects, all fixed. The Windows version links.
+- The T300 changes were reviewed independently (six defects, all fixed), but no real T300 has been connected on either system.
+- Not tested: mail, Windows on a real PC, several people on connections of their own.
+
+## Status, 2026-12-29 (profile screen, pictures and banners, drifts, players on the map, released with 0.2.0)
+
+- New: everything about these under "Profile, overtaking, online". The test server runs it.
+- Passed: the four tests on the Mac, the portable tests, 22 server tests, type check, lint, `online_test` with five players, `--soak`. `--soak` now also lets a train push a car for over a kilometre (`NS_TRAIN=1`: only up to that part).
+- An independent review found nine defects, all fixed.
+- Not tested: the profile screen with a real controller, the new screens on a real Windows PC, and whether `air2`, `roof3` and `g200` come up in ordinary play.
+
+## Status, 2026-12-27 (overtaking, profiles, online, released with 0.2.0)
 
 - New: everything under "Profile, overtaking, online". Two independent reviews (game and server) found 12 and 21 defects. All 12 are fixed; of the server's the points below are left.
 - Passed: map, physics, audio and game tests in the dev build, game and physics tests in the portable one, `--check` (0 of 233,199 blocked, 0 sudden stops), Metal API validation with four others on the road, type check, lint (13 warnings), 16 server tests, the website build, `online_test` with five players and a restart of the live server, the attacks of the review repeated against the fixed server, 429 from the seventh wrong password on. The Windows version links.
 - Left as they are: signing up tells whether an email address has an account; guesses at one password from many addresses are not counted together; a flood of false sign-ins also shuts out honest players behind the same address, not others; five real accounts can fill the server; the sign-in on the Mac is a file only the user can read, not in the Keychain.
 - Not tested: a real server (Docker, Caddy, a domain, mail), delays of a real network, Windows on a real PC, the online menu with a controller only, whether an update of a live database works beyond the one step tried.
 
-## Status, 2026-12-26, late night (grass, wear, grading, not released)
+## Status, 2026-12-26, late night (grass, wear, grading, released with 0.2.0)
 
 - New: instanced grass and undergrowth, nine scans for bricks, rust, scratches and cracks, a new grade: pale colours gain more than strong ones, half of the contrast on brightness alone, a soft glow in forests (`Look::glow`, `gradeMid.w`). By day the exposure also looks at the mean, so driving into the sun burns out less; some white haze is left.
 - Cost, whole frames with a part left out (`--bench --t 3`, busy computer): grass about 1 ms, undergrowth 4 to 7 ms of 42 to 57 ms. `--pace --t 12` in the old forest: median 30.6 ms without, 33.5 ms with, no slow frames in either.
@@ -219,7 +238,7 @@ Reports: `Game::report()` builds the link to the form `.github/ISSUE_TEMPLATE/bu
 - Passed: the four tests in both builds, `--check` (0 of 233,199 samples blocked, 0 sudden stops), `--soak`, Metal API validation, the Windows cross-build. Microsoft's shader compiler takes the changed shaders. An independent review found eight defects, all fixed. The chips in METAL were made stronger after these runs; that shader was only looked at.
 - Not tested: Windows on a real PC, driving by a person.
 
-## Status, 2026-12-26, night (three cars, not released)
+## Status, 2026-12-26, night (three cars, released with 0.2.0)
 
 - New: SHIROGANE (saloon), HAYATE 1.7 (hatchback) and TSUBAME C (seven-seater), `tools/cars/{saloon,hatch,van}.py`. Their shapes were fitted to photographs of real cars from the side, front and rear; badges, names and grille bars are our own. HAYATE and TSUBAME are as quick as the MIKAZUKI RS (0 to 100 in 5.0 s). A car can have a colour of its own (`CarType::paint`); Such a car keeps its paint to itself, the others share one (`Settings::choose`, `Settings::worn`, saved as `worn.N`). The race grid stays the first six.
 - Lamps: `BOWL` glows with the lights, so use it for reflectors only and `BRUSHED` for the housing, or the whole lamp turns white by day.

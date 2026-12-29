@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { CAR_NAMES, one } from "@/components/site";
-import { link, Page } from "@/components/ui";
+import { Face, link, Page } from "@/components/ui";
 import { BOARDS, formatValue, isBoard, type Board } from "@/lib/game";
 import { currentUser, nameOf, rankOf, ranking } from "@/lib/players";
 
@@ -42,6 +42,7 @@ export default async function Rankings({ searchParams }: { searchParams: Promise
                 <tr key={p.name} className={`border-b border-white/10 ${p.name.toLowerCase() === me ? "bg-accent/20" : ""}`}>
                   <td className="heading px-2 py-2 text-lg sm:px-3">{p.rank}</td>
                   <th scope="row" className="px-2 py-2 sm:px-3 font-normal">
+                    <span className="mr-3 inline-block w-8 align-middle"><Face picture={p.picture} className="h-8 w-8" /></span>
                     <Link className={link} href={`/players/${p.name}`}>{p.name}</Link>
                     {p.name.toLowerCase() === me && <span className="ml-2 text-sm text-dim">(you)</span>}
                   </th>

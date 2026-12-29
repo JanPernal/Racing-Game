@@ -10,7 +10,7 @@
 #include <atomic>
 #include <thread>
 #include <unistd.h>
-static constexpr int RING_N = 3, MAX_DYN = 640, MAX_TRACED = 900, MAX_TALL = 700, MAX_WORLD = 1600, MAX_INST = MAX_WORLD + MAX_TRACED + MAX_TALL + MAX_DYN, MAX_PART = 6000, MAX_UI = 60000; // MAX_TALL: buildings that rays meet from far away, MAX_WORLD: pieces of the world mesh
+static constexpr int RING_N = 3, MAX_DYN = 640, MAX_TRACED = 900, MAX_TALL = 700, MAX_WORLD = 1600, MAX_INST = MAX_WORLD + MAX_TRACED + MAX_TALL + MAX_DYN, MAX_PART = 6000, MAX_UI = 130000; // MAX_TALL: buildings that rays meet from far away, MAX_WORLD: pieces of the world mesh
 static constexpr size_t WHOLE_TRIS = 3500000;        // a world mesh up to this size stays in memory for rays completely; a larger one is detailed only near the camera
 static constexpr float NEAR_RING = 640, RAY_REACH = 1900, FAR_VIEW = 1400; // metres: full detail for rays up to here; no ray meets anything beyond; the coarse land is drawn from here on
 static constexpr int BUILD_TRIS = 30000, LIVE_RAYS = 64, COARSE_RAYS = 64, FILE_RAYS = 256; // triangles handed to the GPU at once while driving; rays per probe while driving, at launch, for the file

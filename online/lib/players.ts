@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { cache } from "react";
 import { auth, shown, type User } from "./auth";
 import { db, transaction } from "./db";
-import { BOARDS, CARS, levelOf, type Board } from "./game";
+import { BANNERS, BOARDS, CARS, levelOf, PICTURES, type Badge, type Board } from "./game";
 import { empty, merge, parse, sum, write, type Profile } from "./profile";
 
 // Everything the pages and the game may read or change. Each function that touches somebody's data takes the user from the session, never from the request.
@@ -20,6 +20,18 @@ export function profileOf(userId: string): Profile {
   const row = db.prepare("SELECT text FROM profile WHERE user_id = ?").get(userId);
   return (row && parse(str(row.text))) || empty();
 }
+
+/** The number that src/badges.cpp keeps: seconds, two digits for the picture, two for the banner. What a player has not earned is not shown. */
+function chosen(wear: number, level: number, done: (goal: string) => boolean): { picture: number; banner: number } {
+  const own = (list: readonly Badge[], k: number) => {
+    const b = list[k];
+    return b && (b.goal ? done(b.goal) : level >= b.level) ? k : 0;
+  };
+  return { picture: own(PICTURES, Math.floor(wear / 100) % 100), banner: own(BANNERS, wear % 100) };
+}
+export const worn = (p: Profile) => chosen(Math.floor(p.high.get("wear") ?? 0), levelOf(sum(p, "xp")).level, (g) => p.done.has(g));
+/** The same for a list of players, without reading all the roads in each profile. */
+const pictureIn = (text: string, xp: number) => chosen(Number(/^high wear (\d{1,15})$/m.exec(text)?.[1] ?? 0), levelOf(xp).level, (g) => text.includes(`\ndone ${g}\n`)).picture;
 
 // Experience grows with time spent driving. This is several times what a good driver gets, and enough at the start for weeks without an account. What does not fit comes with a later sync.
 const XP_PER_SECOND = 15, XP_AT_MOST = 60_000;
@@ -50,11 +62,12 @@ export function startRun(userId: string, board: Timed): string {
   return id;
 }
 const FASTEST: Record<"race.circuit" | "race.ring", number> = { "race.circuit": 60, "race.ring": 120 }; // seconds that no car in the game can beat
-/** The most that Overtaking in src/profile.cpp can give for so many cars: every one oncoming, fast and by a hair's breadth. */
-function mostPoints(cars: number): number {
-  let points = 0;
-  for (let i = 0; i < Math.min(cars, 48); i++) points += 1350 * Math.min(20, 1 + 0.4 * i);
-  return points + Math.max(0, cars - 48) * 27_000;
+/** The most that Overtaking in src/profile.cpp can give for so many cars and seconds: every car oncoming, fast and by a hair's breadth, and all the time in a wide, fast drift. */
+function mostPoints(cars: number, seconds: number): number {
+  const slid = 0.1 * seconds, mult = (passed: number) => Math.min(20, 1 + 0.4 * passed + slid), n = Math.min(cars, 48);
+  let points = 360 * seconds * mult(cars);
+  for (let i = 0; i < n; i++) points += 1350 * mult(i);
+  return points + (cars - n) * 27_000;
 }
 
 export function finishRun(userId: string, id: string, value: number, car: number, cars: number): { ok: true; rank: number; best: boolean } | { ok: false; why: string } {
@@ -63,7 +76,7 @@ export function finishRun(userId: string, id: string, value: number, car: number
     const run = db.prepare("DELETE FROM run WHERE id = ? AND user_id = ? RETURNING board, started").get(id, userId); // each run counts once
     if (!run) return { ok: false as const, why: "unknown run" };
     const board = str(run.board) as Timed, passed = (Date.now() - num(run.started)) / 1000;
-    if (board === "score" ? !Number.isInteger(cars) || cars < 1 || value > mostPoints(cars) || cars > 3 + passed * 3 : value < FASTEST[board] || value > passed + 3) return { ok: false as const, why: "not possible" };
+    if (board === "score" ? !Number.isInteger(cars) || cars < 0 || value > mostPoints(cars, passed + 3) || cars > 3 + passed * 3 : value < FASTEST[board] || value > passed + 3) return { ok: false as const, why: "not possible" };
     const had = db.prepare("SELECT value FROM best WHERE user_id = ? AND board = ?").get(userId, board), lower = BOARDS[board].lower;
     const best = !had || (lower ? value < num(had.value) : value > num(had.value));
     if (best) db.prepare("INSERT INTO best (user_id, board, value, car, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (user_id, board) DO UPDATE SET value = excluded.value, car = excluded.car, at = excluded.at").run(userId, board, value, car, Date.now());
@@ -78,16 +91,16 @@ export function rankOf(userId: string, board: Board): number | null {
   return 1 + num(db.prepare(`SELECT count(*) AS n FROM ${table} WHERE ${col} ${BOARDS[board].lower ? "<" : ">"} ? ${where}`).get(num(own.v), ...args)?.n);
 }
 
-export type Place = { rank: number; name: string; value: number; car: number | null; level: number; at: number | null };
+export type Place = { rank: number; name: string; value: number; car: number | null; level: number; at: number | null; picture: number };
 export function ranking(board: Board, count = 50): Place[] {
   const rows =
     board === "xp"
-      ? db.prepare("SELECT u.displayUsername AS shown, u.username AS name, p.xp AS value, NULL AS car, NULL AS at, p.xp AS xp FROM profile p JOIN user u ON u.id = p.user_id WHERE p.xp > 0 ORDER BY p.xp DESC, p.synced LIMIT ?").all(count)
-      : db.prepare(`SELECT u.displayUsername AS shown, u.username AS name, b.value, b.car, b.at, coalesce(p.xp, 0) AS xp FROM best b JOIN user u ON u.id = b.user_id LEFT JOIN profile p ON p.user_id = b.user_id WHERE b.board = ? ORDER BY b.value ${BOARDS[board].lower ? "ASC" : "DESC"}, b.at LIMIT ?`).all(board, count);
+      ? db.prepare("SELECT u.displayUsername AS shown, u.username AS name, p.xp AS value, NULL AS car, NULL AS at, p.xp AS xp, p.text FROM profile p JOIN user u ON u.id = p.user_id WHERE p.xp > 0 ORDER BY p.xp DESC, p.synced LIMIT ?").all(count)
+      : db.prepare(`SELECT u.displayUsername AS shown, u.username AS name, b.value, b.car, b.at, coalesce(p.xp, 0) AS xp, p.text FROM best b JOIN user u ON u.id = b.user_id LEFT JOIN profile p ON p.user_id = b.user_id WHERE b.board = ? ORDER BY b.value ${BOARDS[board].lower ? "ASC" : "DESC"}, b.at LIMIT ?`).all(board, count);
   let rank = 0;
   return rows.map((r, i) => {
     if (i === 0 || r.value !== rows[i - 1]?.value) rank = i + 1; // the same result, the same place
-    return { rank, name: shown(str(r.name), r.shown), value: num(r.value), car: r.car === null ? null : num(r.car), level: levelOf(num(r.xp)).level, at: r.at === null ? null : num(r.at) };
+    return { rank, name: shown(str(r.name), r.shown), value: num(r.value), car: r.car === null ? null : num(r.car), level: levelOf(num(r.xp)).level, at: r.at === null ? null : num(r.at), picture: pictureIn(str(r.text), num(r.xp)) };
   });
 }
 

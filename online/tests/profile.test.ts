@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { GOALS, levelOf, needed } from "../lib/game.ts";
+import { BANNERS, GOALS, levelOf, needed, PICTURES } from "../lib/game.ts";
 import { empty, merge, namedRoads, parse, pieces, sum, write, type Profile } from "../lib/profile.ts";
 
 const file = (n: string) => readFileSync(new URL(`profiles/${n}.txt`, import.meta.url), "utf8");
@@ -60,8 +60,21 @@ test("nonsense does no harm", () => {
 test("levels and achievements are the same as in the game", () => {
   const source = readFileSync(new URL("../../src/profile.cpp", import.meta.url), "utf8"), header = readFileSync(new URL("../../src/profile.h", import.meta.url), "utf8");
   for (const g of GOALS) assert.ok(source.includes(`{"${g.key}", "${g.name}", "${g.how}", ${g.xp},`), g.key);
+  assert.deepEqual([...source.matchAll(/\{"([a-z0-9]+)", "[^"]+", "[^"]+", \d+, "[a-z0-9]+", [-0-9.]+, true\}/g)].map((m) => m[1]), GOALS.filter((g) => g.secret).map((g) => g.key));
   assert.equal(source.split("goals() { static")[1]?.split("return G;")[0]?.match(/\{"/g)?.length, GOALS.length);
   assert.ok(header.includes("return 1000 + 250 * (level - 1);"));
   assert.equal(needed(3), 1500);
   assert.deepEqual([levelOf(999).level, levelOf(1000).level, levelOf(2250).level], [1, 2, 3]);
+});
+test("pictures and banners are the same as in the game, in the same order, and there is a file for each", () => {
+  const source = readFileSync(new URL("../../src/badges.cpp", import.meta.url), "utf8").split("return banner ? B : E")[0] ?? "", at = source.indexOf("std::vector<Badge> B =");
+  for (const [list, text, mark] of [[PICTURES, source.slice(0, at), "e"], [BANNERS, source.slice(at), "b"]] as const) {
+    const game = [...text.matchAll(/\{"([a-z]+)", "([^"]+)", (\d+), (?:0|"([a-z0-9]+)")\}/g)].map(([, key, name, level, goal]) => ({ key, name, level: Number(level), ...(goal ? { goal } : {}) }));
+    assert.deepEqual(game, list);
+    for (const b of list) {
+      assert.ok(!b.goal || GOALS.some((g) => g.key === b.goal), b.key);
+      assert.ok(readFileSync(new URL(`../public/badges/${mark}-${b.key}.svg`, import.meta.url), "utf8").startsWith("<svg"));
+    }
+    assert.ok(list.filter((b) => !b.goal && b.level === 0).length === 10 && list.length <= 100);
+  }
 });
