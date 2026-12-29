@@ -66,7 +66,7 @@ This is a beta, so every report helps. Pick whichever is easiest:
 
 Xbox, PlayStation 5 and PlayStation 4 controllers work by cable or Bluetooth. Every key, mouse button and controller button below can be changed in Settings, Controls, "Buttons and keys"; dead zones, steering curve, gearbox (automatic, manual or manual with clutch), ABS and vibration are on the same page.
 
-Steering wheels and pedals: plug them in and choose Settings, Controls, "Wheel and pedals". Pick a row and press that pedal, or let "Set up everything" ask for each in turn, so any make can be set up. Pedals work without a wheel too: steer with the keyboard or a controller. A clutch, an H-shifter and an analogue handbrake work as well. Force feedback: on Windows through DirectInput; on the Mac only for the older Logitech wheels and Thrustmaster's T300 (new, not yet tried on a real one) (G25, G27, G29, Driving Force GT), other wheels steer there without force.
+Steering wheels and pedals: plug them in and choose Settings, Controls, "Wheel and pedals". Pick a row and press that pedal, or let "Set up everything" ask for each in turn, so any make can be set up. Pedals work without a wheel too: steer with the keyboard or a controller. A clutch, an H-shifter and an analogue handbrake work as well. Force feedback: on Windows through DirectInput; on the Mac only for the older Logitech wheels (G25, G27, G29, Driving Force GT) and Thrustmaster's T300 (new, not yet tried on a real one), other wheels steer there without force.
 
 Driving is a simulation: nothing but the tyres holds the car, and the handbrake locks the rear wheels. "Assisted" adds traction and stability control. "Drift setup" sends all power to the rear wheels and gives more steering lock.
 
