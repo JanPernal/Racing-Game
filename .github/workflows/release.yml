@@ -29,6 +29,34 @@ jobs:
           path: NeonShuto-Windows.zip
           compression-level: 0
           if-no-files-found: error
+  store: # the package for the Microsoft Store, uploaded there by hand; nothing waits for it. The identity comes from Partner Center: Settings, Variables
+    needs: windows
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows
+          path: zip
+      - name: Pack and try
+        shell: powershell
+        env:
+          NAME: ${{ vars.STORE_NAME }}
+          PUBLISHER: ${{ vars.STORE_PUBLISHER }}
+          SHOWN: ${{ vars.STORE_PUBLISHER_SHOWN }}
+        run: |
+          tar -xf zip/NeonShuto-Windows.zip
+          if ($LASTEXITCODE) { exit 1 }
+          ./tools/windows/store.ps1 -Game 'Neon Shuto Windows' -Out NeonShuto-Store.msix -Name $env:NAME -Publisher $env:PUBLISHER -Shown $env:SHOWN -Test
+      - uses: actions/upload-artifact@v7
+        with:
+          name: store
+          path: NeonShuto-Store.msix
+          compression-level: 0
+          if-no-files-found: error
   mac:
     runs-on: macos-latest
     timeout-minutes: 30

@@ -206,6 +206,8 @@ One number: `project(NeonShuto VERSION ...)` in `CMakeLists.txt`. The menus (`Ga
 
 To release, with the owner's yes: raise that number, write a section `## <version>, <date>` in `CHANGELOG.md`, push, start the workflow "Release" by hand once and try its two zips, then push the tag `v<version>`. The workflow builds both downloads, tests them and publishes them with that section as text. Their names never change, so the links in the README (`releases/latest/download/...`) always lead to the newest. A release marked as a pre-release would not count as the latest there.
 
+Microsoft Store: the job `store` of the same workflow turns the Windows zip into `NeonShuto-Store.msix` with `tools/windows/store.ps1`, installs it on GitHub's machine and starts the game from it. The Store signs it, so players get no SmartScreen warning; it is uploaded by hand in Partner Center. The repository variables `STORE_NAME`, `STORE_PUBLISHER` and `STORE_PUBLISHER_SHOWN` hold the three values of its "Product identity"; without them the package is for tests only. The Store takes no version starting with 0: 0.2.0 is package 1.2.0.0. Windows keeps new files of the packaged game in `%LOCALAPPDATA%\Packages\<package>\LocalCache\Local\Neon Shuto` and deletes them when the game is uninstalled; files the zip version left are read and written where they are.
+
 Reports: `Game::report()` builds the link to the form `.github/ISSUE_TEMPLATE/bug.yml`; its parameters are the ids of the fields (`version`, `system`, `place`), so keep them the same. The window code opens `Game::link`. `docs/images/social.jpg` is the picture for shared links; it only counts once it is uploaded in the settings of the repository on GitHub.
 
 ## Status, 2026-12-28 (test server, statistics, released with 0.2.0)
